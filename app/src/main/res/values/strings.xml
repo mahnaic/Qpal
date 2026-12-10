@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Qpal</string>
+    <string name="sign_in_title">Close faster, together.</string>
+    <string name="sign_in_subtitle">Shared contacts, live deal pipeline, AI meeting notes that turn into follow-up tasks, and instant calendar sync.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_pipeline">Pipeline</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="nav_notes">Notes</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="action_add_deal">New Deal</string>
+    <string name="action_add_contact">Add Contact</string>
+    <string name="action_add_note">Meeting Note</string>
+    <string name="action_add_task">Follow-up Task</string>
+    <string name="action_extract_tasks">Extract Tasks with AI</string>
+    <string name="action_sync_calendar">Sync to Calendar</string>
+    <string name="action_open_calendar">Open in Calendar</string>
+    <string name="action_sign_out">Sign out</string>
+</resources>

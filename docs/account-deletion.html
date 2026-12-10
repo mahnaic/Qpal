@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account &amp; Data — Qpal (Qpal CRM : AI Sales and leads)</title>
+  <meta name="description" content="How to permanently delete your Qpal account and associated data in-app or by request." />
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #059669;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #171e30;
+        --ink: #f8fafc;
+        --muted: #94a3b8;
+        --border: #2b364d;
+        --accent: #10b981;
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.12);
+        --danger-border: rgba(248, 113, 113, 0.35);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-name {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .nav-links a:hover { text-decoration: underline; }
+
+    header h1 {
+      font-size: 2rem;
+      line-height: 1.2;
+      margin: 0 0 10px;
+      letter-spacing: -0.025em;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0 0 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+    }
+
+    .card p {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .card p:last-child, .card ol:last-child, .card ul:last-child { margin-bottom: 0; }
+
+    .card ol, .card ul {
+      margin: 8px 0 10px;
+      padding-left: 22px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .card li { margin-bottom: 8px; }
+    .card strong { color: var(--ink); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    td { color: var(--muted); }
+
+    .notice {
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 0.93rem;
+      color: var(--ink);
+      margin-bottom: 18px;
+    }
+
+    .mail-btn {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 10px 16px;
+      background: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    a { color: var(--accent); }
+
+    footer {
+      margin-top: 32px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="topbar">
+      <a class="brand" href="index.html">
+        <svg width="36" height="36" viewBox="0 0 288 288" aria-hidden="true">
+          <rect width="288" height="288" rx="64" fill="#171E30" />
+          <path d="M167.2,202.3 A62,62 0 1,1 199.7,171.9" fill="none" stroke="#0BAE79" stroke-width="27" stroke-linecap="butt" />
+          <path d="M130,152 L163,152 L220,219 L187,219 Z" fill="#171E30" stroke="#171E30" stroke-width="11" stroke-linejoin="miter" />
+          <path d="M130,152 L163,152 L148,172 Z" fill="#78E6B8" />
+          <path d="M163,152 L202,199 L187,219 L148,172 Z" fill="#0BAE79" />
+          <path d="M202,199 L220,219 L187,219 Z" fill="#78E6B8" />
+        </svg>
+        <span class="brand-name">Qpal</span>
+      </a>
+      <nav class="nav-links" aria-label="Policy navigation">
+        <a href="index.html">Home</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="account-deletion.html">Delete Account &amp; Data</a>
+      </nav>
+    </div>
+
+    <header>
+      <h1>Delete Your Qpal Account &amp; Data</h1>
+      <p class="meta">
+        Account deletion guide for <strong>Qpal</strong> (Google Play listing: <strong>Qpal CRM : AI Sales and leads</strong>)
+      </p>
+    </header>
+
+    <div class="notice">
+      <strong>Permanent Action:</strong> Deleting your Qpal account permanently removes your profile, sign-in link, and any solo sales workspaces you own. This action cannot be undone.
+    </div>
+
+    <section class="card">
+      <h2>Option 1: Delete Immediately Inside the Qpal App (Fastest)</h2>
+      <ol>
+        <li>Open the <strong>Qpal</strong> app and sign in with your Google account.</li>
+        <li>Tap your <strong>Team Workspace</strong> pill in the top-right corner of the app bar.</li>
+        <li>Scroll to the bottom and tap <strong>Delete Account &amp; Data</strong>.</li>
+        <li>Type <strong>DELETE</strong> to confirm, then complete Google re-verification if prompted.</li>
+        <li>Your profile, solo workspaces, and Firebase Authentication account are deleted immediately.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>Option 2: Request Account Deletion Without the App</h2>
+      <p>
+        If you have already uninstalled Qpal or cannot access your device, send a deletion request from the Google email address registered with Qpal:
+      </p>
+      <p>
+        <strong>Email:</strong> <a href="mailto:mahnaic@gmail.com?subject=Qpal%20Account%20Deletion%20Request">mahnaic@gmail.com</a><br />
+        <strong>Subject:</strong> Qpal Account Deletion Request
+      </p>
+      <p>We verify email ownership and complete deletion within <strong>7 days</strong>, then send a confirmation reply.</p>
+      <a class="mail-btn" href="mailto:mahnaic@gmail.com?subject=Qpal%20Account%20Deletion%20Request&amp;body=Please%20permanently%20delete%20my%20Qpal%20account%20and%20solo%20workspace%20data%20associated%20with%20this%20email%20address.">Email Deletion Request</a>
+    </section>
+
+    <section class="card">
+      <h2>What Data Is Deleted vs. Retained</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Data Category</th>
+            <th>Action on Account Deletion</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>User Profile &amp; Google Sign-In Link</strong></td>
+            <td>Permanently deleted immediately (display name, email, user ID, Firebase Auth record).</td>
+          </tr>
+          <tr>
+            <td><strong>Solo / Personal Workspaces You Own</strong></td>
+            <td>Permanently deleted immediately, including all contacts, deals, meeting notes, follow-up tasks, and invite codes in those workspaces.</td>
+          </tr>
+          <tr>
+            <td><strong>Shared Multi-Member Team Workspaces</strong></td>
+            <td>Your membership is removed; shared business records remain accessible to active teammates in that workspace.</td>
+          </tr>
+          <tr>
+            <td><strong>Device Calendar Events</strong></td>
+            <td>Events previously synced to your personal phone calendar remain on your device unless removed in your Calendar app.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      <span>&copy; 2026 Qpal (Qpal CRM : AI Sales and leads)</span>
+      <span><a href="privacy-policy.html">&larr; Back to Privacy Policy</a></span>
+    </footer>
+  </main>
+</body>
+</html>

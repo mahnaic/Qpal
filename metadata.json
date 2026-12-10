@@ -1,0 +1,6 @@
+{
+  "name": "Qpal",
+  "description": "Sales team CRM with shared contacts, deal pipeline, AI meeting notes that convert into follow-up tasks, and calendar sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

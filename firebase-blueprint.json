@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and active sales team pointer for an authenticated DealPulse user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "Sales rep display name." },
+        "email": { "type": "string", "description": "Google account email (owner-only PII)." },
+        "activeTeamId": { "type": "string", "description": "Currently selected team workspace ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "activeTeamId", "createdAt", "updatedAt"]
+    },
+    "SalesTeam": {
+      "title": "SalesTeam",
+      "description": "Shared sales team workspace enabling multi-rep collaboration on contacts, deals, notes, and tasks.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Sales team workspace name." },
+        "inviteCode": { "type": "string", "description": "Uppercase alphanumeric invite code for teammates." },
+        "ownerId": { "type": "string", "description": "UID of the team creator." },
+        "memberUids": { "type": "array", "description": "Bounded list (max 50) of member Firebase Auth UIDs." },
+        "memberNames": { "type": "array", "description": "Bounded list (max 50) of member display names." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "inviteCode", "ownerId", "memberUids", "memberNames", "createdAt", "updatedAt"]
+    },
+    "TeamInvite": {
+      "title": "TeamInvite",
+      "description": "Invite code lookup document (get-only, non-listable) linking an invite code to a SalesTeam.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Target SalesTeam document ID." },
+        "teamName": { "type": "string", "description": "Human-readable name of the target team." },
+        "ownerId": { "type": "string", "description": "UID of the team creator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "teamName", "ownerId", "createdAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Sales contact shared with team members via denormalized memberUids.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Parent SalesTeam ID." },
+        "ownerId": { "type": "string", "description": "UID of the creator." },
+        "memberUids": { "type": "array", "description": "Denormalized list of team member UIDs (max 50)." },
+        "fullName": { "type": "string", "description": "Contact full name." },
+        "company": { "type": "string", "description": "Account or company name." },
+        "roleTitle": { "type": "string", "description": "Job title or decision-maker role." },
+        "email": { "type": "string", "description": "Work email address." },
+        "phone": { "type": "string", "description": "Phone number." },
+        "address": { "type": "string", "description": "Optional street address or city for prospect map pinning." },
+        "latitude": { "type": "number", "description": "Optional WGS84 latitude (-90 to 90) for map display." },
+        "longitude": { "type": "number", "description": "Optional WGS84 longitude (-180 to 180) for map display." },
+        "leadStatus": { "type": "string", "enum": ["LEAD", "PROSPECT", "CUSTOMER", "CHURNED"], "description": "Lifecycle status." },
+        "tags": { "type": "array", "description": "Up to 10 short classification tags." },
+        "notesSummary": { "type": "string", "description": "Brief contact context." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "ownerId", "memberUids", "fullName", "company", "roleTitle", "email", "phone", "leadStatus", "tags", "notesSummary", "createdAt", "updatedAt"]
+    },
+    "Deal": {
+      "title": "Deal",
+      "description": "Sales opportunity tracked across pipeline stages.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Parent SalesTeam ID." },
+        "ownerId": { "type": "string", "description": "UID of deal owner." },
+        "ownerName": { "type": "string", "description": "Display name of deal owner." },
+        "memberUids": { "type": "array", "description": "Denormalized list of team member UIDs (max 50)." },
+        "title": { "type": "string", "description": "Deal opportunity title." },
+        "company": { "type": "string", "description": "Customer company name." },
+        "contactId": { "type": "string", "description": "Optional linked Contact ID." },
+        "contactName": { "type": "string", "description": "Denormalized primary contact name." },
+        "amountUsd": { "type": "integer", "description": "Deal value in whole units of the deal currency." },
+        "currency": { "type": "string", "enum": ["USD", "INR", "EUR", "GBP", "AED", "SGD", "CAD", "AUD", "JPY"], "description": "ISO 4217 currency code for the deal (defaults to USD for legacy docs)." },
+        "stage": { "type": "string", "enum": ["LEAD", "QUALIFIED", "PROPOSAL", "NEGOTIATION", "WON", "LOST"], "description": "Pipeline stage." },
+        "probability": { "type": "integer", "description": "Win probability 0-100." },
+        "expectedCloseDate": { "type": "string", "description": "Expected close date (YYYY-MM-DD)." },
+        "nextStep": { "type": "string", "description": "Immediate next action for closing." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "ownerId", "ownerName", "memberUids", "title", "company", "contactId", "contactName", "amountUsd", "stage", "probability", "expectedCloseDate", "nextStep", "createdAt", "updatedAt"]
+    },
+    "MeetingNote": {
+      "title": "MeetingNote",
+      "description": "Sales call or meeting notes analyzed by Gemini AI to extract follow-up tasks.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Parent SalesTeam ID." },
+        "ownerId": { "type": "string", "description": "UID of note author." },
+        "authorName": { "type": "string", "description": "Author display name." },
+        "memberUids": { "type": "array", "description": "Denormalized list of team member UIDs (max 50)." },
+        "title": { "type": "string", "description": "Meeting title." },
+        "rawNotes": { "type": "string", "description": "Full meeting notes written by the sales rep." },
+        "aiSummary": { "type": "string", "description": "Concise AI-generated summary of key takeaways." },
+        "sentiment": { "type": "string", "enum": ["POSITIVE", "NEUTRAL", "AT_RISK"], "description": "Meeting momentum sentiment." },
+        "contactId": { "type": "string", "description": "Optional linked Contact ID." },
+        "contactName": { "type": "string", "description": "Denormalized contact name." },
+        "dealId": { "type": "string", "description": "Optional linked Deal ID." },
+        "dealTitle": { "type": "string", "description": "Denormalized deal title." },
+        "meetingDateMillis": { "type": "integer", "description": "Epoch milliseconds of the meeting." },
+        "tasksGeneratedCount": { "type": "integer", "description": "Count of follow-up tasks created from this note." },
+        "calendarEventId": { "type": "string", "description": "Optional Android CalendarProvider event ID if linked from device calendar." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "ownerId", "authorName", "memberUids", "title", "rawNotes", "aiSummary", "sentiment", "contactId", "contactName", "dealId", "dealTitle", "meetingDateMillis", "tasksGeneratedCount", "calendarEventId", "createdAt", "updatedAt"]
+    },
+    "FollowUpTask": {
+      "title": "FollowUpTask",
+      "description": "Actionable sales follow-up task with optional Android CalendarProvider synchronization.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Parent SalesTeam ID." },
+        "ownerId": { "type": "string", "description": "UID of task creator." },
+        "assigneeName": { "type": "string", "description": "Assigned sales rep name." },
+        "memberUids": { "type": "array", "description": "Denormalized list of team member UIDs (max 50)." },
+        "title": { "type": "string", "description": "Follow-up task title." },
+        "details": { "type": "string", "description": "Context or action details." },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"], "description": "Task urgency." },
+        "status": { "type": "string", "enum": ["OPEN", "DONE"], "description": "Task completion state." },
+        "dueAtMillis": { "type": "integer", "description": "Due date/time in epoch milliseconds." },
+        "durationMinutes": { "type": "integer", "description": "Calendar block duration in minutes (5-480)." },
+        "contactId": { "type": "string", "description": "Optional linked Contact ID." },
+        "contactName": { "type": "string", "description": "Denormalized contact name." },
+        "dealId": { "type": "string", "description": "Optional linked Deal ID." },
+        "dealTitle": { "type": "string", "description": "Denormalized deal title." },
+        "sourceNoteId": { "type": "string", "description": "Optional source MeetingNote ID." },
+        "calendarEventId": { "type": "string", "description": "Android CalendarProvider event ID when synced." },
+        "calendarSyncedAtMillis": { "type": "integer", "description": "Epoch milliseconds of last calendar sync." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "ownerId", "assigneeName", "memberUids", "title", "details", "priority", "status", "dueAtMillis", "durationMinutes", "contactId", "contactName", "dealId", "dealTitle", "sourceNoteId", "calendarEventId", "calendarSyncedAtMillis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and active workspace selection, strictly scoped to owner UID."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/SalesTeam" },
+      "description": "Shared sales team workspaces accessible to memberUids."
+    },
+    "/team_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/TeamInvite" },
+      "description": "Get-only invite lookup documents mapping invite codes to team IDs."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/Contact" },
+      "description": "Shared CRM contacts scoped via denormalized memberUids."
+    },
+    "/deals/{dealId}": {
+      "schema": { "$ref": "#/entities/Deal" },
+      "description": "Shared sales pipeline deals scoped via denormalized memberUids."
+    },
+    "/meeting_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/MeetingNote" },
+      "description": "Sales meeting notes and AI summaries scoped via denormalized memberUids."
+    },
+    "/follow_up_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/FollowUpTask" },
+      "description": "Follow-up tasks with calendar sync metadata scoped via denormalized memberUids."
+    }
+  }
+}

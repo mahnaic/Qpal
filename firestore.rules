@@ -1,0 +1,364 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything not explicitly matched
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUidList(arr) {
+      return arr is list && arr.size() >= 1 && arr.size() <= 50 && arr[0] is string;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isTeamMemberOnServer(teamId) {
+      return exists(/databases/$(database)/documents/teams/$(teamId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.memberUids;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data, expectedUserId) {
+      return data.userId is string && data.userId == expectedUserId && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.activeTeamId is string && isValidId(data.activeTeamId) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTeam(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 16 &&
+             data.inviteCode.matches('^[A-Z0-9]+$') &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             isValidUidList(data.memberUids) &&
+             isValidStringList(data.memberNames, 50) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTeamInvite(data) {
+      return data.teamId is string && isValidId(data.teamId) &&
+             data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 80 &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidContact(data) {
+      return data.teamId is string && isValidId(data.teamId) &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             isValidUidList(data.memberUids) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.company is string && data.company.size() <= 100 &&
+             data.roleTitle is string && data.roleTitle.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 240)) &&
+             (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+             data.leadStatus in ['LEAD', 'PROSPECT', 'CUSTOMER', 'CHURNED'] &&
+             isValidStringList(data.tags, 10) &&
+             data.notesSummary is string && data.notesSummary.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDeal(data) {
+      return data.teamId is string && isValidId(data.teamId) &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             isValidUidList(data.memberUids) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.company is string && data.company.size() <= 100 &&
+             data.contactId is string && data.contactId.size() <= 128 &&
+             data.contactName is string && data.contactName.size() <= 100 &&
+             data.amountUsd is int && data.amountUsd >= 0 && data.amountUsd <= 100000000000 &&
+             (!('currency' in data) || data.currency in ['USD', 'INR', 'EUR', 'GBP', 'AED', 'SGD', 'CAD', 'AUD', 'JPY']) &&
+             data.stage in ['LEAD', 'QUALIFIED', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST'] &&
+             data.probability is int && data.probability >= 0 && data.probability <= 100 &&
+             data.expectedCloseDate is string && data.expectedCloseDate.size() <= 30 &&
+             data.nextStep is string && data.nextStep.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMeetingNote(data) {
+      return data.teamId is string && isValidId(data.teamId) &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             isValidUidList(data.memberUids) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.rawNotes is string && data.rawNotes.size() >= 1 && data.rawNotes.size() <= 10000 &&
+             data.aiSummary is string && data.aiSummary.size() <= 2000 &&
+             data.sentiment in ['POSITIVE', 'NEUTRAL', 'AT_RISK'] &&
+             data.contactId is string && data.contactId.size() <= 128 &&
+             data.contactName is string && data.contactName.size() <= 100 &&
+             data.dealId is string && data.dealId.size() <= 128 &&
+             data.dealTitle is string && data.dealTitle.size() <= 120 &&
+             data.meetingDateMillis is int && data.meetingDateMillis >= 0 &&
+             data.tasksGeneratedCount is int && data.tasksGeneratedCount >= 0 && data.tasksGeneratedCount <= 100 &&
+             data.calendarEventId is string && data.calendarEventId.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFollowUpTask(data) {
+      return data.teamId is string && isValidId(data.teamId) &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.assigneeName is string && data.assigneeName.size() >= 1 && data.assigneeName.size() <= 80 &&
+             isValidUidList(data.memberUids) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.details is string && data.details.size() <= 1000 &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.status in ['OPEN', 'DONE'] &&
+             data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 480 &&
+             data.contactId is string && data.contactId.size() <= 128 &&
+             data.contactName is string && data.contactName.size() <= 100 &&
+             data.dealId is string && data.dealId.size() <= 128 &&
+             data.dealTitle is string && data.dealTitle.size() <= 120 &&
+             data.sourceNoteId is string && data.sourceNoteId.size() <= 128 &&
+             data.calendarEventId is string && data.calendarEventId.size() <= 128 &&
+             data.calendarSyncedAtMillis is int && data.calendarSyncedAtMillis >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. USERS (Owner-only PII isolation) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'activeTeamId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'activeTeamId', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeTeamId', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 2. TEAMS (Shared Sales Workspaces) ---
+    match /teams/{teamId} {
+      allow get: if isSignedIn() && isValidId(teamId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(teamId) &&
+                       incoming().keys().hasAll(['name', 'inviteCode', 'ownerId', 'memberUids', 'memberNames', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'inviteCode', 'ownerId', 'memberUids', 'memberNames', 'createdAt', 'updatedAt']) &&
+                       isValidTeam(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(teamId) &&
+                       isValidTeam(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Owner updates team name or member roster
+                         (request.auth.uid == existing().ownerId &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'memberUids', 'memberNames', 'updatedAt'])) ||
+                         // Action 2: Invited teammate joins team by appending only themselves
+                         (!(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberNames.size() <= existing().memberNames.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt']) &&
+                          exists(/databases/$(database)/documents/team_invites/$(existing().inviteCode)))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(teamId) && request.auth.uid == existing().ownerId;
+    }
+
+    // --- 3. TEAM INVITES (Get-only lookup by secret code) ---
+    match /team_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       inviteCode.matches('^[A-Z0-9]{4,16}$') &&
+                       incoming().keys().hasAll(['teamId', 'teamName', 'ownerId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['teamId', 'teamName', 'ownerId', 'createdAt']) &&
+                       isValidTeamInvite(incoming()) &&
+                       incoming().ownerId == request.auth.uid;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- 4. CONTACTS ---
+    match /contacts/{contactId} {
+      allow get: if isSignedIn() && isValidId(contactId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(contactId) &&
+                       incoming().keys().hasAll(['teamId', 'ownerId', 'memberUids', 'fullName', 'company', 'roleTitle', 'email', 'phone', 'leadStatus', 'tags', 'notesSummary', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['teamId', 'ownerId', 'memberUids', 'fullName', 'company', 'roleTitle', 'email', 'phone', 'address', 'latitude', 'longitude', 'leadStatus', 'tags', 'notesSummary', 'createdAt', 'updatedAt']) &&
+                       isValidContact(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       isTeamMemberOnServer(incoming().teamId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(contactId) &&
+                       isValidContact(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().teamId == existing().teamId &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Edit contact details
+                         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'company', 'roleTitle', 'email', 'phone', 'address', 'latitude', 'longitude', 'leadStatus', 'tags', 'notesSummary', 'updatedAt']) ||
+                         // Action 2: Sync team member access list
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(contactId) && request.auth.uid in existing().memberUids;
+    }
+
+    // --- 5. DEALS ---
+    match /deals/{dealId} {
+      allow get: if isSignedIn() && isValidId(dealId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(dealId) &&
+                       incoming().keys().hasAll(['teamId', 'ownerId', 'ownerName', 'memberUids', 'title', 'company', 'contactId', 'contactName', 'amountUsd', 'stage', 'probability', 'expectedCloseDate', 'nextStep', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['teamId', 'ownerId', 'ownerName', 'memberUids', 'title', 'company', 'contactId', 'contactName', 'amountUsd', 'currency', 'stage', 'probability', 'expectedCloseDate', 'nextStep', 'createdAt', 'updatedAt']) &&
+                       isValidDeal(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       isTeamMemberOnServer(incoming().teamId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(dealId) &&
+                       isValidDeal(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().teamId == existing().teamId &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Edit deal details
+                         incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'title', 'company', 'contactId', 'contactName', 'amountUsd', 'currency', 'stage', 'probability', 'expectedCloseDate', 'nextStep', 'updatedAt']) ||
+                         // Action 2: Move pipeline stage & probability
+                         incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'probability', 'updatedAt']) ||
+                         // Action 3: Sync team member access list
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(dealId) && request.auth.uid in existing().memberUids;
+    }
+
+    // --- 6. MEETING NOTES ---
+    match /meeting_notes/{noteId} {
+      allow get: if isSignedIn() && isValidId(noteId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(noteId) &&
+                       incoming().keys().hasAll(['teamId', 'ownerId', 'authorName', 'memberUids', 'title', 'rawNotes', 'aiSummary', 'sentiment', 'contactId', 'contactName', 'dealId', 'dealTitle', 'meetingDateMillis', 'tasksGeneratedCount', 'calendarEventId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['teamId', 'ownerId', 'authorName', 'memberUids', 'title', 'rawNotes', 'aiSummary', 'sentiment', 'contactId', 'contactName', 'dealId', 'dealTitle', 'meetingDateMillis', 'tasksGeneratedCount', 'calendarEventId', 'createdAt', 'updatedAt']) &&
+                       isValidMeetingNote(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       isTeamMemberOnServer(incoming().teamId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(noteId) &&
+                       isValidMeetingNote(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().teamId == existing().teamId &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Edit meeting notes or AI extraction output
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'rawNotes', 'aiSummary', 'sentiment', 'contactId', 'contactName', 'dealId', 'dealTitle', 'meetingDateMillis', 'tasksGeneratedCount', 'calendarEventId', 'updatedAt']) ||
+                         // Action 2: Sync team member access list
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(noteId) && request.auth.uid in existing().memberUids;
+    }
+
+    // --- 7. FOLLOW-UP TASKS ---
+    match /follow_up_tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(taskId) &&
+                       incoming().keys().hasAll(['teamId', 'ownerId', 'assigneeName', 'memberUids', 'title', 'details', 'priority', 'status', 'dueAtMillis', 'durationMinutes', 'contactId', 'contactName', 'dealId', 'dealTitle', 'sourceNoteId', 'calendarEventId', 'calendarSyncedAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['teamId', 'ownerId', 'assigneeName', 'memberUids', 'title', 'details', 'priority', 'status', 'dueAtMillis', 'durationMinutes', 'contactId', 'contactName', 'dealId', 'dealTitle', 'sourceNoteId', 'calendarEventId', 'calendarSyncedAtMillis', 'createdAt', 'updatedAt']) &&
+                       isValidFollowUpTask(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       isTeamMemberOnServer(incoming().teamId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(taskId) &&
+                       isValidFollowUpTask(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().teamId == existing().teamId &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Edit task details
+                         incoming().diff(existing()).affectedKeys().hasOnly(['assigneeName', 'title', 'details', 'priority', 'status', 'dueAtMillis', 'durationMinutes', 'contactId', 'contactName', 'dealId', 'dealTitle', 'updatedAt']) ||
+                         // Action 2: Toggle completion status
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                         // Action 3: Save calendar sync link metadata
+                         incoming().diff(existing()).affectedKeys().hasOnly(['calendarEventId', 'calendarSyncedAtMillis', 'updatedAt']) ||
+                         // Action 4: Sync team member access list
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(taskId) && request.auth.uid in existing().memberUids;
+    }
+  }
+}

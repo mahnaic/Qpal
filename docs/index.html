@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qpal — AI Sales CRM, Prospect Map &amp; Team Pipeline for Android</title>
+  <meta name="description" content="Qpal (Qpal CRM : AI Sales and leads) helps sales teams manage shared contacts, multi-currency deal pipelines, Near Me prospect maps, AI meeting notes, and two-way Android Calendar sync." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Qpal — AI Sales CRM, Prospect Map &amp; Team Pipeline for Android" />
+  <meta property="og:description" content="Shared contacts, Near Me prospect map, multi-currency deal pipeline, on-demand Gemini AI follow-up tasks, and inbuilt calendar sync for Android sales teams." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 288 288'%3E%3Crect width='288' height='288' rx='64' fill='%23171E30'/%3E%3Cpath d='M167.2,202.3 A62,62 0 1,1 199.7,171.9' fill='none' stroke='%230BAE79' stroke-width='27' stroke-linecap='butt'/%3E%3Cpath d='M130,152 L163,152 L220,219 L187,219 Z' fill='%23171E30' stroke='%23171E30' stroke-width='11' stroke-linejoin='miter'/%3E%3Cpath d='M130,152 L163,152 L148,172 Z' fill='%2378E6B8'/%3E%3Cpath d='M163,152 L202,199 L187,219 L148,172 Z' fill='%230BAE79'/%3E%3Cpath d='M202,199 L220,219 L187,219 Z' fill='%2378E6B8'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #059669;
+      --accent-hover: #047857;
+      --accent-soft: #ecfdf5;
+      --accent-border: #a7f3d0;
+      --secondary: #2563eb;
+      --secondary-soft: #eff6ff;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #131c2e;
+      --surface-subtle: #1b263b;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --border: #24324a;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --accent-border: rgba(16, 185, 129, 0.34);
+      --secondary: #60a5fa;
+      --secondary-soft: rgba(96, 165, 250, 0.14);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Sticky Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 0.92rem;
+      font-weight: 500;
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover { color: var(--ink); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 1rem;
+      transition: border-color 0.15s ease;
+    }
+
+    .theme-btn:hover { border-color: var(--accent); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    .btn-sm {
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      border-radius: 10px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 56px 0 48px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 40px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .hero h1 {
+      margin: 0 0 16px;
+      font-size: clamp(2.2rem, 4.4vw, 3.25rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    .hero-copy {
+      margin: 0 0 26px;
+      font-size: 1.06rem;
+      color: var(--muted);
+      max-width: 540px;
+    }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .hero-note {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    /* Editorial Product Preview Panel */
+    .preview-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .preview-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+
+    .preview-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .preview-kpi {
+      background: #171e30;
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .preview-kpi-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .preview-kpi-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .preview-kpi-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .preview-badge-emerald {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .preview-currencies {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preview-currencies span {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.72rem;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+    }
+
+    .preview-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      margin-bottom: 10px;
+    }
+
+    .preview-item:last-child { margin-bottom: 0; }
+
+    .preview-item-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .preview-item-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .tag {
+      flex-shrink: 0;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .tag-blue {
+      background: var(--secondary-soft);
+      color: var(--secondary);
+      border-color: transparent;
+    }
+
+    /* Sections */
+    .section {
+      padding: 52px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      max-width: 640px;
+      margin-bottom: 30px;
+    }
+
+    .section-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.55rem, 3vw, 2.15rem);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .feature-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .feature-card h3 {
+      margin: 0 0 8px;
+      font-size: 1.04rem;
+      letter-spacing: -0.01em;
+    }
+
+    .feature-card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    /* Workflow Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .step-card h3 {
+      margin: 0 0 6px;
+      font-size: 1.02rem;
+    }
+
+    .step-card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    /* Closed Beta CTA Box */
+    .beta-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 28px;
+      align-items: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .beta-box h2 {
+      margin: 0 0 10px;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+
+    .beta-box p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .beta-list {
+      margin: 0;
+      padding: 18px 20px;
+      border-radius: 16px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      list-style: none;
+    }
+
+    .beta-list li {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .beta-list li:last-child { margin-bottom: 0; }
+    .beta-list strong { color: var(--ink); }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 42px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .footer-links a:hover { color: var(--accent); }
+
+    @media (max-width: 900px) {
+      .hero-grid,
+      .beta-box {
+        grid-template-columns: 1fr;
+      }
+      .features-grid,
+      .steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .nav-links { display: none; }
+      .hero { padding: 34px 0 36px; }
+      .features-grid,
+      .steps-grid {
+        grid-template-columns: 1fr;
+      }
+      .beta-box { padding: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="index.html" aria-label="Qpal Home">
+        <svg width="34" height="34" viewBox="0 0 288 288" aria-hidden="true">
+          <rect width="288" height="288" rx="64" fill="#171E30" />
+          <path d="M167.2,202.3 A62,62 0 1,1 199.7,171.9" fill="none" stroke="#0BAE79" stroke-width="27" stroke-linecap="butt" />
+          <path d="M130,152 L163,152 L220,219 L187,219 Z" fill="#171E30" stroke="#171E30" stroke-width="11" stroke-linejoin="miter" />
+          <path d="M130,152 L163,152 L148,172 Z" fill="#78E6B8" />
+          <path d="M163,152 L202,199 L187,219 L148,172 Z" fill="#0BAE79" />
+          <path d="M202,199 L220,219 L187,219 Z" fill="#78E6B8" />
+        </svg>
+        <span>Qpal</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features">Features</a>
+        <a href="#workflow">How It Works</a>
+        <a href="#closed-beta">Closed Beta</a>
+        <a href="privacy-policy.html">Privacy</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle light and dark theme" title="Toggle theme">
+          <span id="themeIcon" aria-hidden="true">&#9790;</span>
+        </button>
+        <a class="btn btn-primary btn-sm" href="mailto:mahnaic@gmail.com?subject=Join%20Qpal%20Closed%20Beta&amp;body=Hi%2C%0A%0APlease%20add%20my%20Google%20Play%20email%20address%20to%20the%20Qpal%20Closed%20Beta%20test%20group.%0A%0APlay%20Store%20Email%3A%20">
+          Join Beta
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="dot" aria-hidden="true"></span>
+            Android Closed Beta &middot; Qpal CRM : AI Sales and leads
+          </div>
+          <h1>Close faster, together.</h1>
+          <p class="hero-copy">
+            <strong>Qpal</strong> is a mobile-first sales workspace for Android teams. Manage shared contacts, discover nearby prospects on a live map, track multi-currency deal pipelines, turn meeting notes into editable follow-up tasks with Google Gemini, and sync straight to your device calendar.
+          </p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary" href="mailto:mahnaic@gmail.com?subject=Join%20Qpal%20Closed%20Beta&amp;body=Hi%2C%0A%0APlease%20add%20my%20Google%20Play%20email%20address%20to%20the%20Qpal%20Closed%20Beta%20test%20group.%0A%0APlay%20Store%20Email%3A%20">
+              Join Closed Beta
+            </a>
+            <a class="btn btn-secondary" href="https://play.google.com/store/apps/details?id=com.aistudio.dealpulse.kxrvpm" target="_blank" rel="noopener noreferrer">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3.61 1.814L13.793 12 3.61 22.186a1.48 1.48 0 0 1-.61-1.2V3.014c0-.496.245-.94.61-1.2zm11.24 11.242l2.695 2.695-11.02 6.265 8.325-8.96zm3.74-3.74l2.48 1.41c.85.483.85 1.715 0 2.198l-2.48 1.41-2.97-2.509 2.97-2.509zM6.525 1.984l11.02 6.265-2.695 2.695-8.325-8.96z"/>
+              </svg>
+              Google Play
+            </a>
+          </div>
+          <p class="hero-note">
+            Built for Android &middot; Light &amp; Dark Mode &middot; Google Sign-In &middot; Zero Ads
+          </p>
+        </div>
+
+        <aside class="preview-shell" aria-label="Qpal Android workspace overview">
+          <div class="preview-top">
+            <span class="preview-brand">
+              <svg width="24" height="24" viewBox="0 0 288 288" aria-hidden="true">
+                <rect width="288" height="288" rx="64" fill="#171E30" />
+                <path d="M167.2,202.3 A62,62 0 1,1 199.7,171.9" fill="none" stroke="#0BAE79" stroke-width="27" stroke-linecap="butt" />
+                <path d="M130,152 L163,152 L220,219 L187,219 Z" fill="#171E30" stroke="#171E30" stroke-width="11" stroke-linejoin="miter" />
+                <path d="M130,152 L163,152 L148,172 Z" fill="#78E6B8" />
+                <path d="M163,152 L202,199 L187,219 L148,172 Z" fill="#0BAE79" />
+                <path d="M202,199 L220,219 L187,219 Z" fill="#78E6B8" />
+              </svg>
+              Qpal
+            </span>
+            <span class="preview-pill">Team Workspace</span>
+          </div>
+
+          <div class="preview-kpi">
+            <div class="preview-kpi-label">Multi-Currency Pipeline</div>
+            <div class="preview-kpi-row">
+              <span class="preview-kpi-title">Weighted Deal Forecast</span>
+              <span class="preview-badge-emerald">9 Currencies</span>
+            </div>
+            <div class="preview-currencies">
+              <span>USD</span><span>INR</span><span>EUR</span><span>GBP</span><span>AED</span><span>SGD</span><span>CAD</span><span>AUD</span><span>JPY</span>
+            </div>
+          </div>
+
+          <div class="preview-item">
+            <div>
+              <div class="preview-item-title">Near Me Prospect Map</div>
+              <div class="preview-item-sub">Filter contacts by KM or Miles radius &amp; open directions</div>
+            </div>
+            <span class="tag">Map View</span>
+          </div>
+
+          <div class="preview-item">
+            <div>
+              <div class="preview-item-title">AI Meeting Notes &rarr; Tasks</div>
+              <div class="preview-item-sub">Extract editable follow-ups on demand via Google Gemini</div>
+            </div>
+            <span class="tag tag-blue">Gemini AI</span>
+          </div>
+
+          <div class="preview-item">
+            <div>
+              <div class="preview-item-title">Inbuilt Tasks Calendar</div>
+              <div class="preview-item-sub">Month grid, daily schedule &amp; two-way Android Calendar sync</div>
+            </div>
+            <span class="tag">Synced</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-label">Core Capabilities</div>
+          <h2>Everything field &amp; inside sales teams need in one focused Android app</h2>
+          <p>Designed to stay fast on mobile—whether you're logging notes right after a client visit or reviewing pipeline forecast with your team.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            </div>
+            <h3>Multi-Currency Deal Pipeline</h3>
+            <p>Organize opportunities across Lead, Qualified, Proposal, Negotiation, Won, and Lost stages with automatic weighted forecasts in 9 currencies.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+            <h3>Near Me Prospect Map</h3>
+            <p>Switch Contacts from List to Map view, adjust your radius slider in KM or Miles, search any city or locality, and launch Google Maps directions in one tap.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.4L22 12l-7.6 2.6L12 22l-2.4-7.4L2 12l7.6-2.6z"/></svg>
+            </div>
+            <h3>AI Meeting Notes &rarr; Tasks</h3>
+            <p>Write or paste client meeting notes and tap once to let Google Gemini extract editable follow-up tasks, priorities, and target due dates.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <h3>Inbuilt Calendar &amp; Sync</h3>
+            <p>View follow-up tasks alongside device calendar meetings in an interactive month grid and daily timeline, with two-way Android Calendar sync and reminders.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <h3>Shared Team Workspaces</h3>
+            <p>Sign in with Google, create your sales workspace, and invite teammates via simple invite codes with real-time cloud sync powered by Firestore.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>Privacy-First Controls</h3>
+            <p>Optional foreground-only location, zero background tracking, zero ads, clear in-app AI disclosures, and instant in-app Account &amp; Data Deletion.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="workflow">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-label">Simple Workflow</div>
+          <h2>From client call to scheduled follow-up in seconds</h2>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">01</div>
+            <h3>Capture contacts &amp; deals</h3>
+            <p>Add prospects with addresses or current GPS, link deals in any supported currency, and keep your team aligned inside one workspace.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">02</div>
+            <h3>Turn meeting notes into tasks</h3>
+            <p>Record call takeaways and use on-demand Gemini AI extraction to generate structured, editable follow-up tasks without manual retyping.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">03</div>
+            <h3>Sync calendar &amp; close</h3>
+            <p>Review your month schedule inside Qpal, sync tasks straight into your Android calendar with 15-minute reminders, and never miss a follow-up.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="closed-beta">
+      <div class="container">
+        <div class="beta-box">
+          <div>
+            <div class="section-label">Early Access</div>
+            <h2>Join the Qpal Closed Beta on Google Play</h2>
+            <p>
+              We're currently onboarding Android testers for our Google Play Closed Testing release. Send your Play Store Gmail address to get added to the tester list and receive the direct opt-in link.
+            </p>
+            <div class="hero-ctas" style="margin-bottom:0;">
+              <a class="btn btn-primary" href="mailto:mahnaic@gmail.com?subject=Join%20Qpal%20Closed%20Beta&amp;body=Hi%2C%0A%0APlease%20add%20my%20Google%20Play%20email%20address%20to%20the%20Qpal%20Closed%20Beta%20test%20group.%0A%0APlay%20Store%20Email%3A%20">
+                Request Closed Beta Invite
+              </a>
+              <a class="btn btn-secondary" href="privacy-policy.html">
+                Read Privacy Policy
+              </a>
+            </div>
+          </div>
+
+          <ul class="beta-list">
+            <li><strong>App Listing:</strong> Qpal CRM : AI Sales and leads</li>
+            <li><strong>Platform:</strong> Android 7.0+ (Light &amp; Dark themes)</li>
+            <li><strong>Support Email:</strong> <a href="mailto:mahnaic@gmail.com">mahnaic@gmail.com</a></li>
+            <li><strong>Data Control:</strong> Full in-app <a href="account-deletion.html">Account &amp; Data Deletion</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>&copy; 2026 Qpal (Qpal CRM : AI Sales and leads)</span>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="account-deletion.html">Account Deletion</a>
+        <a href="mailto:mahnaic@gmail.com">Contact Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById("themeToggle");
+      var icon = document.getElementById("themeIcon");
+      var saved = localStorage.getItem("qpal_web_theme");
+      var initial = saved || "light";
+
+      function applyTheme(mode) {
+        root.setAttribute("data-theme", mode);
+        icon.innerHTML = mode === "dark" ? "&#9728;" : "&#9790;";
+        btn.setAttribute("aria-label", mode === "dark" ? "Switch to light mode" : "Switch to dark mode");
+      }
+
+      applyTheme(initial);
+
+      btn.addEventListener("click", function () {
+        var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        localStorage.setItem("qpal_web_theme", next);
+        applyTheme(next);
+      });
+    })();
+  </script>
+</body>
+</html>

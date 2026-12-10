@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+
+    <!-- Deep Slate Navy circular badge matching the Qpal adaptive icon (#171E30) -->
+    <path
+        android:name="q_badge_bg"
+        android:fillColor="#171E30"
+        android:pathData="M144,60 A84,84 0 1,0 144,228 A84,84 0 1,0 144,60 Z" />
+
+    <!-- Animated circular O ring pivoted at exact emblem center -->
+    <group
+        android:name="q_ring_group"
+        android:pivotX="144"
+        android:pivotY="144"
+        android:rotation="0">
+        <path
+            android:name="q_ring_arc"
+            android:pathData="M158.61,180.16 A39,39 0 1,1 179.05,161.10"
+            android:strokeColor="#0BAE79"
+            android:strokeLineCap="butt"
+            android:strokeWidth="17" />
+    </group>
+
+    <!-- Stationary beveled diagonal tail locked in place above the rotating ring -->
+    <group android:name="q_tail_group">
+        <!-- Crisp dark navy separation knockout so the rocking ring never muddies the tail -->
+        <path
+            android:name="q_tail_cutout"
+            android:fillColor="#171E30"
+            android:pathData="M135,149 L156,149 L192.5,191.5 L171.5,191.5 Z"
+            android:strokeColor="#171E30"
+            android:strokeLineJoin="miter"
+            android:strokeWidth="7" />
+
+        <!-- Upper-left mint bevel triangle -->
+        <path
+            android:name="q_tail_top_bevel"
+            android:fillColor="#78E6B8"
+            android:pathData="M135,149 L156,149 L146.5,161.5 Z" />
+
+        <!-- Center emerald diagonal bar -->
+        <path
+            android:name="q_tail_body"
+            android:fillColor="#0BAE79"
+            android:pathData="M156,149 L181,179 L171.5,191.5 L146.5,161.5 Z" />
+
+        <!-- Bottom-right mint bevel triangle -->
+        <path
+            android:name="q_tail_bottom_bevel"
+            android:fillColor="#78E6B8"
+            android:pathData="M181,179 L192.5,191.5 L171.5,191.5 Z" />
+    </group>
+</vector>
