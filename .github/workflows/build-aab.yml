@@ -19,7 +19,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -z "$UPLOAD_KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Missing required GitHub Actions secrets."
+            echo "::error::Missing required secrets: UPLOAD_KEYSTORE_BASE64, STORE_PASSWORD, or KEY_PASSWORD."
             exit 1
           fi
 
@@ -29,25 +29,31 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Gradle
+      - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
-      - name: Prepare signing keystores
+      - name: Prepare and verify signing keystores
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
-          echo "$UPLOAD_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "${{ runner.temp }}/my-upload-key.jks"
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > "${{ runner.temp }}/my-upload-key.jks"
+          keytool -list -keystore "${{ runner.temp }}/my-upload-key.jks" -storepass "$STORE_PASSWORD" -alias upload >/dev/null || {
+            echo "::error::Keystore verification failed. Check STORE_PASSWORD, UPLOAD_KEYSTORE_BASE64, and make sure the key alias is 'upload'."
+            exit 1
+          }
           if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
-            tr -d '\n\r ' < debug.keystore.base64 | base64 --decode > debug.keystore
+            tr -cd 'A-Za-z0-9+/=' < debug.keystore.base64 | base64 --decode > debug.keystore
           fi
-          chmod +x gradlew
 
       - name: Build signed Release AAB
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:bundleRelease --no-daemon
+        run: gradle :app:bundleRelease --no-daemon
 
       - name: Upload signed AAB artifact
         uses: actions/upload-artifact@v4
