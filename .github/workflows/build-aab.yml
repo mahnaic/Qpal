@@ -12,14 +12,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate signing secrets
+      - name: Validate signing and Firebase secrets
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -z "$UPLOAD_KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Missing required secrets: UPLOAD_KEYSTORE_BASE64, STORE_PASSWORD, or KEY_PASSWORD."
+            echo "::error::Missing required signing secrets: UPLOAD_KEYSTORE_BASE64, STORE_PASSWORD, or KEY_PASSWORD."
+            exit 1
+          fi
+          if [ ! -f app/google-services.json ] && [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "::error::Missing app/google-services.json. Add the GOOGLE_SERVICES_JSON_BASE64 repository secret."
             exit 1
           fi
 
@@ -34,16 +39,20 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Prepare and verify signing keystores
+      - name: Prepare signing keystores and Firebase config
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           printf '%s' "$UPLOAD_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > "${{ runner.temp }}/my-upload-key.jks"
           keytool -list -keystore "${{ runner.temp }}/my-upload-key.jks" -storepass "$STORE_PASSWORD" -alias upload >/dev/null || {
             echo "::error::Keystore verification failed. Check STORE_PASSWORD, UPLOAD_KEYSTORE_BASE64, and make sure the key alias is 'upload'."
             exit 1
           }
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > app/google-services.json
+          fi
           if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
             tr -cd 'A-Za-z0-9+/=' < debug.keystore.base64 | base64 --decode > debug.keystore
           fi
