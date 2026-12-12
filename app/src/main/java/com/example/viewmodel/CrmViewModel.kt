@@ -1,6 +1,7 @@
 package com.example.viewmodel
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -13,26 +14,37 @@ import com.example.data.auth.reauthenticateWithGoogle
 import com.example.data.calendar.CalendarSyncManager
 import com.example.data.calendar.CalendarSyncResult
 import com.example.data.location.LocationGeocodingManager
+import com.example.data.model.BusinessCardScanResult
 import com.example.data.model.Contact
 import com.example.data.model.Deal
 import com.example.data.model.DealCurrency
 import com.example.data.model.DealStage
 import com.example.data.model.DeviceCalendarEvent
 import com.example.data.model.ExtractedTaskDraft
+import com.example.data.model.FollowUpChannel
+import com.example.data.model.FollowUpDraftContext
+import com.example.data.model.FollowUpDraftResult
 import com.example.data.model.FollowUpTask
+import com.example.data.model.FollowUpTone
 import com.example.data.model.GeoLocationPoint
 import com.example.data.model.LeadStatus
 import com.example.data.model.MeetingExtractionResult
 import com.example.data.model.MeetingNote
 import com.example.data.model.NoteSentiment
+import com.example.data.model.SalesCoachBriefing
 import com.example.data.model.SalesTeam
 import com.example.data.model.TaskPriority
 import com.example.data.model.TaskStatus
 import com.example.data.model.UserProfile
+import com.example.data.model.VISIT_CHECK_IN_TITLE_PREFIX
+import com.example.data.model.VisitFollowUpPreset
+import com.example.data.model.VisitOutcome
 import com.example.data.repository.CrmRepository
 import com.example.ui.util.FormatUtils
+import java.util.Locale
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +71,27 @@ sealed interface AiExtractionUiState {
     data object Extracting : AiExtractionUiState
     data class Ready(val result: MeetingExtractionResult) : AiExtractionUiState
     data class Error(val message: String) : AiExtractionUiState
+}
+
+sealed interface FollowUpDraftUiState {
+    data object Idle : FollowUpDraftUiState
+    data object Generating : FollowUpDraftUiState
+    data class Ready(val result: FollowUpDraftResult) : FollowUpDraftUiState
+    data class Error(val message: String) : FollowUpDraftUiState
+}
+
+sealed interface CardScanUiState {
+    data object Idle : CardScanUiState
+    data object Scanning : CardScanUiState
+    data class Success(val result: BusinessCardScanResult) : CardScanUiState
+    data class Error(val message: String) : CardScanUiState
+}
+
+sealed interface SalesCoachUiState {
+    data object Idle : SalesCoachUiState
+    data object Analyzing : SalesCoachUiState
+    data class Ready(val briefing: SalesCoachBriefing) : SalesCoachUiState
+    data class Error(val message: String) : SalesCoachUiState
 }
 
 data class UiFeedback(
@@ -91,6 +124,18 @@ class CrmViewModel(
 
     private val _aiExtractionState = MutableStateFlow<AiExtractionUiState>(AiExtractionUiState.Idle)
     val aiExtractionState: StateFlow<AiExtractionUiState> = _aiExtractionState.asStateFlow()
+
+    private val _followUpDraftState = MutableStateFlow<FollowUpDraftUiState>(FollowUpDraftUiState.Idle)
+    val followUpDraftState: StateFlow<FollowUpDraftUiState> = _followUpDraftState.asStateFlow()
+    private var followUpDraftJob: Job? = null
+
+    private val _cardScanState = MutableStateFlow<CardScanUiState>(CardScanUiState.Idle)
+    val cardScanState: StateFlow<CardScanUiState> = _cardScanState.asStateFlow()
+    private var cardScanJob: Job? = null
+
+    private val _salesCoachState = MutableStateFlow<SalesCoachUiState>(SalesCoachUiState.Idle)
+    val salesCoachState: StateFlow<SalesCoachUiState> = _salesCoachState.asStateFlow()
+    private var salesCoachJob: Job? = null
 
     private val _hasCalendarPermission = MutableStateFlow(calendarSyncManager.hasFullCalendarPermissions())
     val hasCalendarPermission: StateFlow<Boolean> = _hasCalendarPermission.asStateFlow()
@@ -217,6 +262,24 @@ class CrmViewModel(
 
     fun resetAiExtraction() {
         _aiExtractionState.value = AiExtractionUiState.Idle
+    }
+
+    fun resetFollowUpDraft() {
+        followUpDraftJob?.cancel()
+        followUpDraftJob = null
+        _followUpDraftState.value = FollowUpDraftUiState.Idle
+    }
+
+    fun resetCardScan() {
+        cardScanJob?.cancel()
+        cardScanJob = null
+        _cardScanState.value = CardScanUiState.Idle
+    }
+
+    fun resetSalesCoach() {
+        salesCoachJob?.cancel()
+        salesCoachJob = null
+        _salesCoachState.value = SalesCoachUiState.Idle
     }
 
     // --- MAP & LOCATION ---
@@ -630,6 +693,190 @@ class CrmViewModel(
         _aiExtractionState.value = AiExtractionUiState.Ready(current.result.copy(tasks = updated))
     }
 
+    // --- AI FOLLOW-UP EMAIL & WHATSAPP DRAFTER ---
+
+    fun buildFollowUpContextForDeal(deal: Deal): FollowUpDraftContext {
+        val ws = currentWorkspace()
+        val contact = ws?.contacts?.firstOrNull { it.id == deal.contactId }
+        val notes = ws?.meetingNotes
+            ?.filter { it.dealId == deal.id || (contact != null && it.contactId == contact.id) }
+            .orEmpty()
+        val tasks = ws?.tasks
+            ?.filter { it.dealId == deal.id || (contact != null && it.contactId == contact.id) }
+            .orEmpty()
+        return FollowUpDraftContext(
+            sourceLabel = "Deal · ${deal.title}",
+            recipientName = contact?.fullName?.ifBlank { deal.contactName } ?: deal.contactName,
+            recipientEmail = contact?.email.orEmpty(),
+            recipientPhone = contact?.phone.orEmpty(),
+            company = deal.company.ifBlank { contact?.company.orEmpty() },
+            senderName = ws?.userProfile?.displayName?.ifBlank { "Sales Team" } ?: "Sales Team",
+            deal = deal,
+            contact = contact,
+            relatedNotes = notes,
+            relatedTasks = tasks,
+        )
+    }
+
+    fun buildFollowUpContextForContact(contact: Contact): FollowUpDraftContext {
+        val ws = currentWorkspace()
+        val linkedDeals = ws?.deals?.filter { it.contactId == contact.id }.orEmpty()
+        val primaryDeal = linkedDeals.firstOrNull {
+            it.parsedStage != DealStage.WON && it.parsedStage != DealStage.LOST
+        } ?: linkedDeals.firstOrNull()
+        val notes = ws?.meetingNotes
+            ?.filter { it.contactId == contact.id || (primaryDeal != null && it.dealId == primaryDeal.id) }
+            .orEmpty()
+        val tasks = ws?.tasks
+            ?.filter { it.contactId == contact.id || (primaryDeal != null && it.dealId == primaryDeal.id) }
+            .orEmpty()
+        return FollowUpDraftContext(
+            sourceLabel = "Contact · ${contact.fullName}",
+            recipientName = contact.fullName,
+            recipientEmail = contact.email,
+            recipientPhone = contact.phone,
+            company = contact.company,
+            senderName = ws?.userProfile?.displayName?.ifBlank { "Sales Team" } ?: "Sales Team",
+            deal = primaryDeal,
+            contact = contact,
+            relatedNotes = notes,
+            relatedTasks = tasks,
+        )
+    }
+
+    fun buildFollowUpContextForNote(note: MeetingNote): FollowUpDraftContext {
+        val ws = currentWorkspace()
+        val deal = ws?.deals?.firstOrNull { it.id == note.dealId }
+        val contact = ws?.contacts?.firstOrNull { it.id == note.contactId }
+            ?: deal?.contactId?.takeIf { it.isNotBlank() }?.let { cid -> ws?.contacts?.firstOrNull { it.id == cid } }
+        val relatedTasks = ws?.tasks
+            ?.filter {
+                it.sourceNoteId == note.id ||
+                    (deal != null && it.dealId == deal.id) ||
+                    (contact != null && it.contactId == contact.id)
+            }
+            .orEmpty()
+        return FollowUpDraftContext(
+            sourceLabel = "Meeting · ${note.title}",
+            recipientName = contact?.fullName?.ifBlank { note.contactName } ?: note.contactName,
+            recipientEmail = contact?.email.orEmpty(),
+            recipientPhone = contact?.phone.orEmpty(),
+            company = deal?.company?.ifBlank { contact?.company.orEmpty() } ?: contact?.company.orEmpty(),
+            senderName = ws?.userProfile?.displayName?.ifBlank { "Sales Team" } ?: "Sales Team",
+            deal = deal,
+            contact = contact,
+            focusNote = note,
+            relatedNotes = listOf(note),
+            relatedTasks = relatedTasks,
+        )
+    }
+
+    fun generateFollowUpDraft(
+        context: FollowUpDraftContext,
+        channel: FollowUpChannel,
+        tone: FollowUpTone,
+        customInstruction: String = "",
+    ) {
+        followUpDraftJob?.cancel()
+        followUpDraftJob = viewModelScope.launch {
+            _followUpDraftState.value = FollowUpDraftUiState.Generating
+            try {
+                val result = aiRepository.draftFollowUpMessage(
+                    context = context,
+                    channel = channel,
+                    tone = tone,
+                    customInstruction = customInstruction,
+                )
+                _followUpDraftState.value = FollowUpDraftUiState.Ready(result)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "AI follow-up drafting timed out", e)
+                _followUpDraftState.value = FollowUpDraftUiState.Error(
+                    "Draft generation timed out. Please try again."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI follow-up drafting failed", e)
+                _followUpDraftState.value = FollowUpDraftUiState.Error(
+                    e.localizedMessage ?: "Couldn't generate follow-up draft. Please try again."
+                )
+            }
+        }
+    }
+
+    // --- AI BUSINESS CARD SCANNER ---
+
+    fun scanBusinessCard(bitmap: Bitmap) {
+        cardScanJob?.cancel()
+        cardScanJob = viewModelScope.launch {
+            _cardScanState.value = CardScanUiState.Scanning
+            try {
+                val result = aiRepository.scanBusinessCard(bitmap)
+                if (!result.hasAnyField) {
+                    _cardScanState.value = CardScanUiState.Error(
+                        "Couldn't detect contact details in that image. Try a clearer, well-lit photo of the card."
+                    )
+                } else {
+                    _cardScanState.value = CardScanUiState.Success(result)
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "AI business card scan timed out", e)
+                _cardScanState.value = CardScanUiState.Error(
+                    "Card scan timed out. Please try again."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI business card scan failed", e)
+                _cardScanState.value = CardScanUiState.Error(
+                    e.localizedMessage ?: "Couldn't read the business card. You can still type details manually."
+                )
+            }
+        }
+    }
+
+    // --- AI SALES COACH (TODAY'S FOCUS & DEAL RISK RADAR) ---
+
+    fun generateSalesCoachBriefing() {
+        val ws = currentWorkspace()
+        if (ws == null) {
+            _salesCoachState.value = SalesCoachUiState.Error("Workspace is still loading. Please try again.")
+            return
+        }
+        val openDeals = ws.deals.filter { it.parsedStage != DealStage.WON && it.parsedStage != DealStage.LOST }
+        val openTasks = ws.tasks.filter { it.parsedStatus == TaskStatus.OPEN }
+        if (openDeals.isEmpty() && openTasks.isEmpty()) {
+            _salesCoachState.value = SalesCoachUiState.Error(
+                "Add at least one open deal or follow-up task first so AI Coach can build your daily action plan."
+            )
+            return
+        }
+        salesCoachJob?.cancel()
+        salesCoachJob = viewModelScope.launch {
+            _salesCoachState.value = SalesCoachUiState.Analyzing
+            try {
+                val briefing = aiRepository.generateSalesCoachBriefing(
+                    deals = ws.deals,
+                    notes = ws.meetingNotes,
+                    tasks = ws.tasks,
+                )
+                _salesCoachState.value = SalesCoachUiState.Ready(briefing)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "AI sales coach briefing timed out", e)
+                _salesCoachState.value = SalesCoachUiState.Error(
+                    "Briefing timed out. Tap Refresh to try again."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI sales coach briefing failed", e)
+                _salesCoachState.value = SalesCoachUiState.Error(
+                    e.localizedMessage ?: "Couldn't build today's sales briefing. Please try again."
+                )
+            }
+        }
+    }
+
     fun saveMeetingNoteWithFollowUps(
         title: String,
         rawNotes: String,
@@ -702,6 +949,184 @@ class CrmViewModel(
                 onSaved()
             }.onFailure { err ->
                 _feedback.value = UiFeedback(err.localizedMessage ?: "Failed saving meeting note.", true)
+            }
+            _isSaving.value = false
+        }
+    }
+
+    fun logClientVisitCheckIn(
+        contact: Contact,
+        linkedDeal: Deal?,
+        outcome: VisitOutcome,
+        visitNotes: String,
+        gpsPoint: GeoLocationPoint?,
+        distanceMeters: Int?,
+        followUpPreset: VisitFollowUpPreset,
+        saveGpsPinToContact: Boolean,
+        autoSyncToCalendar: Boolean,
+        onCheckedIn: (Contact) -> Unit = {},
+    ) {
+        val ws = currentWorkspace()
+        val team = ws?.activeTeam
+        if (team == null) {
+            _feedback.value = UiFeedback("Workspace is still loading. Please try again.", true)
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val targetPlace = contact.company.ifBlank { contact.fullName }
+        val title = "$VISIT_CHECK_IN_TITLE_PREFIX$targetPlace".take(140)
+        val cleanNotes = visitNotes.trim()
+
+        val verificationLabel = when {
+            distanceMeters != null && distanceMeters <= 350 ->
+                "On-Site Verified (${distanceMeters}m from pinned address)"
+            distanceMeters != null && distanceMeters < 1000 ->
+                "GPS Captured (${distanceMeters}m from pinned address)"
+            distanceMeters != null ->
+                String.format(Locale.US, "GPS Captured (%.1f km from pinned address)", distanceMeters / 1000.0)
+            gpsPoint != null ->
+                "GPS Captured (${gpsPoint.label.ifBlank { String.format(Locale.US, "%.4f, %.4f", gpsPoint.latitude, gpsPoint.longitude) }})"
+            contact.address.isNotBlank() ->
+                "Logged at ${contact.address}"
+            else ->
+                "Manual Check-In"
+        }
+
+        val aiSummary = buildString {
+            append("[Visit Check-In · ")
+            append(outcome.shortLabel)
+            append("] ")
+            append(verificationLabel)
+            if (cleanNotes.isNotBlank()) {
+                append(" · ")
+                append(cleanNotes)
+            }
+        }.take(2000)
+
+        val rawNotes = buildString {
+            appendLine("Client Visit Check-In")
+            appendLine("Contact: ${contact.fullName}${if (contact.company.isNotBlank()) " (${contact.company})" else ""}")
+            if (linkedDeal != null) {
+                appendLine("Deal: ${linkedDeal.title} (${linkedDeal.parsedStage.label})")
+            }
+            appendLine("Time: ${FormatUtils.formatDateTimeShort(now)}")
+            appendLine("Outcome: ${outcome.label}")
+            appendLine("Location Verification: $verificationLabel")
+            if (gpsPoint != null) {
+                appendLine(
+                    String.format(
+                        Locale.US,
+                        "GPS Coordinates: %.5f, %.5f",
+                        gpsPoint.latitude,
+                        gpsPoint.longitude,
+                    )
+                )
+                if (gpsPoint.label.isNotBlank() && gpsPoint.label != "My Location") {
+                    appendLine("Detected Address: ${gpsPoint.label}")
+                }
+            } else if (contact.address.isNotBlank()) {
+                appendLine("Client Address: ${contact.address}")
+            }
+            if (cleanNotes.isNotBlank()) {
+                appendLine()
+                appendLine("Field Notes:")
+                append(cleanNotes)
+            }
+        }.trim().take(10000)
+
+        val assignee = ws.userProfile?.displayName?.ifBlank { "Sales Rep" } ?: "Sales Rep"
+        val followUpTasks = followUpPreset.dueInDays?.let { dueInDays ->
+            val taskTitle = "${outcome.defaultTaskTitlePrefix} — ${contact.fullName}".take(160)
+            val taskDetails = buildString {
+                append("Follow-up from client visit check-in (${outcome.label}).")
+                if (cleanNotes.isNotBlank()) {
+                    append(" Notes: ")
+                    append(cleanNotes)
+                }
+            }.take(1000)
+            listOf(
+                FollowUpTask(
+                    assigneeName = assignee,
+                    title = taskTitle,
+                    details = taskDetails,
+                    priority = outcome.defaultTaskPriority.name,
+                    status = TaskStatus.OPEN.name,
+                    dueAtMillis = FormatUtils.millisDaysFromNowAtMorning(dueInDays, hourOfDay = 10),
+                    durationMinutes = 30L,
+                )
+            )
+        }.orEmpty()
+
+        viewModelScope.launch {
+            _isSaving.value = true
+            repository.saveMeetingNoteAndTasks(
+                team = team,
+                title = title,
+                rawNotes = rawNotes,
+                aiSummary = aiSummary,
+                sentiment = outcome.sentiment,
+                contactId = contact.id,
+                contactName = contact.fullName,
+                dealId = linkedDeal?.id.orEmpty(),
+                dealTitle = linkedDeal?.title.orEmpty(),
+                meetingDateMillis = now,
+                calendarEventId = "",
+                newTasks = followUpTasks,
+            ).onSuccess { (_, createdTasks) ->
+                var syncedCalendar = false
+                if (autoSyncToCalendar && createdTasks.isNotEmpty() && calendarSyncManager.hasWritePermission()) {
+                    for (task in createdTasks) {
+                        val syncRes = calendarSyncManager.syncTaskToDeviceCalendar(task)
+                        if (syncRes is CalendarSyncResult.SyncedDirectly) {
+                            repository.markTaskCalendarSynced(task.id, syncRes.calendarEventId, System.currentTimeMillis())
+                            syncedCalendar = true
+                        }
+                    }
+                    if (syncedCalendar) refreshCalendarStatus()
+                }
+
+                var updatedContact = contact
+                var pinnedContact = false
+                if (saveGpsPinToContact && gpsPoint != null && !contact.hasLocation) {
+                    val nextAddress = contact.address.ifBlank {
+                        gpsPoint.label.takeIf { it.isNotBlank() && it != "My Location" }.orEmpty()
+                    }.take(240)
+                    repository.saveContact(
+                        team = team,
+                        existingContactId = contact.id,
+                        fullName = contact.fullName,
+                        company = contact.company,
+                        roleTitle = contact.roleTitle,
+                        email = contact.email,
+                        phone = contact.phone,
+                        address = nextAddress,
+                        latitude = gpsPoint.latitude,
+                        longitude = gpsPoint.longitude,
+                        leadStatus = contact.parsedLeadStatus,
+                        tags = contact.tags,
+                        notesSummary = contact.notesSummary,
+                    ).onSuccess {
+                        pinnedContact = true
+                        updatedContact = contact.copy(
+                            address = nextAddress,
+                            latitude = gpsPoint.latitude,
+                            longitude = gpsPoint.longitude,
+                        )
+                    }
+                }
+
+                val extras = buildList {
+                    if (createdTasks.isNotEmpty()) {
+                        add(if (syncedCalendar) "follow-up synced to Calendar" else "follow-up scheduled")
+                    }
+                    if (pinnedContact) add("pinned on Map")
+                }
+                val suffix = if (extras.isNotEmpty()) " · ${extras.joinToString(" & ")}" else ""
+                _feedback.value = UiFeedback("Checked in at $targetPlace$suffix")
+                onCheckedIn(updatedContact)
+            }.onFailure { err ->
+                _feedback.value = UiFeedback(err.localizedMessage ?: "Could not save visit check-in.", true)
             }
             _isSaving.value = false
         }

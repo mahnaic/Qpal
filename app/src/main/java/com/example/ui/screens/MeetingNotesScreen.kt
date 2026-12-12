@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -29,9 +35,11 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.WhereToVote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,9 +89,18 @@ import com.example.ui.components.MetaLinkChip
 import com.example.ui.components.OptionalEntitySelectorRow
 import com.example.ui.components.StatusPill
 import com.example.ui.components.colors
+import com.example.ui.theme.Emerald100
 import com.example.ui.theme.Emerald600
+import com.example.ui.theme.Emerald900
 import com.example.ui.util.FormatUtils
 import com.example.viewmodel.AiExtractionUiState
+import java.util.Locale
+
+private enum class NotesFilter(val label: String) {
+    ALL("All"),
+    MEETINGS("Meetings"),
+    VISITS("Visits"),
+}
 
 @Composable
 fun MeetingNotesScreen(
@@ -91,8 +108,20 @@ fun MeetingNotesScreen(
     upcomingCalendarEvents: List<DeviceCalendarEvent>,
     onNewNote: () -> Unit,
     onNewNoteFromCalendarEvent: (DeviceCalendarEvent) -> Unit,
+    onDraftFollowUpForNote: (MeetingNote) -> Unit,
     onDeleteNote: (MeetingNote) -> Unit,
 ) {
+    var selectedFilter by remember { mutableStateOf(NotesFilter.ALL) }
+    val visitCount = remember(notes) { notes.count { it.isVisitCheckIn } }
+    val meetingCount = notes.size - visitCount
+    val visibleNotes = remember(notes, selectedFilter) {
+        when (selectedFilter) {
+            NotesFilter.ALL -> notes
+            NotesFilter.MEETINGS -> notes.filter { !it.isVisitCheckIn }
+            NotesFilter.VISITS -> notes.filter { it.isVisitCheckIn }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
@@ -191,21 +220,50 @@ fun MeetingNotesScreen(
             }
         }
 
-        if (notes.isEmpty()) {
+        if (visitCount > 0) {
+            item(key = "notes_type_filters") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(NotesFilter.entries) { filter ->
+                        val count = when (filter) {
+                            NotesFilter.ALL -> notes.size
+                            NotesFilter.MEETINGS -> meetingCount
+                            NotesFilter.VISITS -> visitCount
+                        }
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text("${filter.label} · $count") },
+                            modifier = Modifier.testTag("notes_filter_${filter.name.lowercase()}"),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (visibleNotes.isEmpty()) {
             item(key = "notes_empty") {
                 EmptyStateCard(
                     icon = Icons.Rounded.Description,
-                    title = "Turn every call into clear next steps",
-                    subtitle = "Write or paste sales call notes, extract follow-up tasks with AI, and sync them straight to your calendar.",
+                    title = if (notes.isEmpty()) {
+                        "Turn every call into clear next steps"
+                    } else {
+                        "No ${selectedFilter.label.lowercase()} logged yet"
+                    },
+                    subtitle = if (notes.isEmpty()) {
+                        "Write or paste sales call notes, extract follow-up tasks with AI, and sync them straight to your calendar."
+                    } else {
+                        "Switch filters or capture a new note."
+                    },
                     actionLabel = "Capture Meeting Note",
                     actionTestTag = "empty_add_note_button",
                     onAction = onNewNote,
                 )
             }
         } else {
-            items(notes, key = { it.id }) { note ->
+            items(visibleNotes, key = { it.id }) { note ->
                 MeetingNoteCard(
                     note = note,
+                    onDraftFollowUp = { onDraftFollowUpForNote(note) },
                     onDelete = { onDeleteNote(note) },
                 )
             }
@@ -216,6 +274,7 @@ fun MeetingNotesScreen(
 @Composable
 private fun MeetingNoteCard(
     note: MeetingNote,
+    onDraftFollowUp: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -236,6 +295,26 @@ private fun MeetingNoteCard(
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    if (note.isVisitCheckIn) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WhereToVote,
+                                contentDescription = null,
+                                tint = Emerald600,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = "FIELD VISIT CHECK-IN",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Emerald600,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                    }
                     Text(
                         text = note.title,
                         style = MaterialTheme.typography.titleMedium,
@@ -252,8 +331,8 @@ private fun MeetingNoteCard(
                 Spacer(Modifier.width(8.dp))
                 StatusPill(
                     text = note.parsedSentiment.label,
-                    containerColor = sentBg,
-                    contentColor = sentFg,
+                    containerColor = if (note.isVisitCheckIn && note.parsedSentiment == NoteSentiment.POSITIVE) Emerald100 else sentBg,
+                    contentColor = if (note.isVisitCheckIn && note.parsedSentiment == NoteSentiment.POSITIVE) Emerald900 else sentFg,
                 )
             }
 
@@ -338,12 +417,32 @@ private fun MeetingNoteCard(
                     )
                 }
 
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete meeting note",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onDraftFollowUp,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.testTag("draft_followup_for_note_${note.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = Emerald600,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Draft Follow-Up",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Emerald600,
+                        )
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete meeting note",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -417,7 +516,30 @@ fun MeetingNoteComposerSheet(
     }
     var showMeetingDatePicker by remember { mutableStateOf(false) }
     var showMeetingTimePicker by remember { mutableStateOf(false) }
+    var voiceStatusMessage by remember { mutableStateOf<String?>(null) }
+    var voiceStatusIsError by remember { mutableStateOf(false) }
     val calendarEventId = preselectedCalendarEvent?.eventId.orEmpty()
+
+    val voiceDictationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { activityResult ->
+        if (activityResult.resultCode == Activity.RESULT_OK) {
+            val spoken = activityResult.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrBlank()) {
+                rawNotes = if (rawNotes.isBlank()) {
+                    spoken.take(10000)
+                } else {
+                    val separator = if (rawNotes.endsWith("\n") || rawNotes.endsWith(" ")) "" else "\n"
+                    "$rawNotes$separator$spoken".take(10000)
+                }
+                voiceStatusIsError = false
+                voiceStatusMessage = "Voice recap added — dictate more or extract AI tasks below."
+            }
+        }
+    }
 
     val readyResult = (aiState as? AiExtractionUiState.Ready)?.result
     val selectedTaskCount = readyResult?.tasks?.count { it.selected } ?: 0
@@ -494,19 +616,84 @@ fun MeetingNoteComposerSheet(
                 )
             }
 
-            OutlinedTextField(
-                value = rawNotes,
-                onValueChange = { rawNotes = it.take(10000) },
-                label = { Text("Meeting Notes *") },
-                placeholder = {
-                    Text("Paste rough call notes, objections, deliverables, and timelines. Example: Send SOC2 report by Thursday, schedule technical demo with DevOps lead next Tuesday.")
-                },
-                minLines = 5,
-                maxLines = 10,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("note_body_input"),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Call Recap & Notes",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            voiceStatusMessage = null
+                            voiceStatusIsError = false
+                            val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(
+                                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                                )
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your sales call recap...")
+                            }
+                            runCatching {
+                                voiceDictationLauncher.launch(speechIntent)
+                            }.onFailure { err ->
+                                voiceStatusIsError = true
+                                voiceStatusMessage = if (err is ActivityNotFoundException) {
+                                    "Voice dictation isn't available on this device. Type or paste notes below."
+                                } else {
+                                    "Unable to launch voice dictation right now."
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("dictate_meeting_note_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = "Dictate meeting notes",
+                            tint = Emerald600,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (rawNotes.isBlank()) "Dictate Note" else "Dictate More",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Emerald600,
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = rawNotes,
+                    onValueChange = {
+                        rawNotes = it.take(10000)
+                        if (voiceStatusMessage != null) voiceStatusMessage = null
+                    },
+                    label = { Text("Meeting Notes *") },
+                    placeholder = {
+                        Text("Dictate or paste rough call notes, objections, deliverables, and timelines. Example: Send SOC2 report by Thursday, schedule technical demo with DevOps lead next Tuesday.")
+                    },
+                    minLines = 5,
+                    maxLines = 10,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("note_body_input"),
+                )
+
+                voiceStatusMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (voiceStatusIsError) MaterialTheme.colorScheme.error else Emerald600,
+                    )
+                }
+            }
 
             // AI Extraction Trigger
             Button(

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Button
@@ -100,18 +101,23 @@ import com.example.data.location.LocationGeocodingManager
 import com.example.data.model.Contact
 import com.example.data.model.Deal
 import com.example.data.model.DeviceCalendarEvent
+import com.example.data.model.FollowUpDraftContext
 import com.example.data.model.FollowUpTask
 import com.example.data.repository.CrmRepository
 import com.example.ui.components.TopBarTeamPillShimmer
 import com.example.ui.components.WorkspaceSkeletonHost
+import com.example.ui.screens.AiFollowUpDraftSheet
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.ClientVisitCheckInSheet
 import com.example.ui.screens.ContactEditorSheet
 import com.example.ui.screens.ContactsScreen
 import com.example.ui.screens.DealEditorSheet
+import com.example.ui.screens.GlobalSearchAndExportSheet
 import com.example.ui.screens.MeetingNoteComposerSheet
 import com.example.ui.screens.MeetingNotesScreen
 import com.example.ui.screens.PipelineScreen
 import com.example.ui.screens.PrivacyPolicySheet
+import com.example.ui.screens.SalesCoachSheet
 import com.example.ui.screens.TaskEditorSheet
 import com.example.ui.screens.TasksCalendarScreen
 import com.example.ui.screens.TeamWorkspaceSheet
@@ -120,6 +126,7 @@ import com.example.ui.theme.DealPulseTheme
 import com.example.ui.theme.Emerald600
 import com.example.ui.theme.ThemePreferences
 import com.example.ui.theme.resolveDarkTheme
+import com.example.ui.util.CsvExportUtils
 import com.example.viewmodel.CrmViewModel
 import com.example.viewmodel.UiState
 import com.google.firebase.Firebase
@@ -276,6 +283,9 @@ private fun DealPulseWorkspaceHost(
 
     val workspaceState by viewModel.workspaceState.collectAsStateWithLifecycle()
     val aiExtractionState by viewModel.aiExtractionState.collectAsStateWithLifecycle()
+    val followUpDraftState by viewModel.followUpDraftState.collectAsStateWithLifecycle()
+    val cardScanState by viewModel.cardScanState.collectAsStateWithLifecycle()
+    val salesCoachState by viewModel.salesCoachState.collectAsStateWithLifecycle()
     val hasCalendarPermission by viewModel.hasCalendarPermission.collectAsStateWithLifecycle()
     val upcomingCalendarEvents by viewModel.upcomingCalendarEvents.collectAsStateWithLifecycle()
     val calendarWindowEvents by viewModel.calendarWindowEvents.collectAsStateWithLifecycle()
@@ -382,6 +392,11 @@ private fun DealPulseWorkspaceHost(
     var taskPreselectedDueMillis by remember { mutableStateOf<Long?>(null) }
     var showTaskEditor by remember { mutableStateOf(false) }
 
+    var activeFollowUpContext by remember { mutableStateOf<FollowUpDraftContext?>(null) }
+    var showGlobalSearchSheet by remember { mutableStateOf(false) }
+    var showSalesCoachSheet by remember { mutableStateOf(false) }
+    var checkInContact by remember { mutableStateOf<Contact?>(null) }
+
     val activeTeamName = (workspaceState as? UiState.Success)?.data?.activeTeam?.name ?: "Workspace"
 
     fun navigateToTab(route: String) {
@@ -405,6 +420,11 @@ private fun DealPulseWorkspaceHost(
         notePreselectedContact = contact
         notePreselectedCalendarEvent = calendarEvent
         showNoteComposer = true
+    }
+
+    fun openFollowUpDrafter(context: FollowUpDraftContext) {
+        viewModel.resetFollowUpDraft()
+        activeFollowUpContext = context
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -437,6 +457,18 @@ private fun DealPulseWorkspaceHost(
                         }
                     },
                     actions = {
+                        if (workspaceState is UiState.Success) {
+                            IconButton(
+                                onClick = { showGlobalSearchSheet = true },
+                                modifier = Modifier.testTag("top_bar_global_search_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = "Search CRM and export CSV",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
                                 onThemeModeChange(if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK)
@@ -523,6 +555,7 @@ private fun DealPulseWorkspaceHost(
                                     showDealEditor = true
                                 }
                                 ROUTE_CONTACTS -> {
+                                    viewModel.resetCardScan()
                                     editingContact = null
                                     showContactEditor = true
                                 }
@@ -628,6 +661,10 @@ private fun DealPulseWorkspaceHost(
                                         },
                                         onDeleteDeal = { deal -> viewModel.deleteDeal(deal.id) },
                                         onLogNoteForDeal = { deal -> openNoteComposer(deal = deal) },
+                                        onDraftFollowUpForDeal = { deal ->
+                                            openFollowUpDrafter(viewModel.buildFollowUpContextForDeal(deal))
+                                        },
+                                        onOpenSalesCoach = { showSalesCoachSheet = true },
                                         onEditTask = { task ->
                                             editingTask = task
                                             taskPreselectedDueMillis = null
@@ -667,10 +704,12 @@ private fun DealPulseWorkspaceHost(
                                             }
                                         },
                                         onAddContact = {
+                                            viewModel.resetCardScan()
                                             editingContact = null
                                             showContactEditor = true
                                         },
                                         onEditContact = { contact ->
+                                            viewModel.resetCardScan()
                                             editingContact = contact
                                             showContactEditor = true
                                         },
@@ -681,6 +720,10 @@ private fun DealPulseWorkspaceHost(
                                             showDealEditor = true
                                         },
                                         onNewNoteForContact = { contact -> openNoteComposer(contact = contact) },
+                                        onCheckInContact = { contact -> checkInContact = contact },
+                                        onDraftFollowUpForContact = { contact ->
+                                            openFollowUpDrafter(viewModel.buildFollowUpContextForContact(contact))
+                                        },
                                     )
                                 }
 
@@ -690,6 +733,9 @@ private fun DealPulseWorkspaceHost(
                                         upcomingCalendarEvents = upcomingCalendarEvents,
                                         onNewNote = { openNoteComposer() },
                                         onNewNoteFromCalendarEvent = { event -> openNoteComposer(calendarEvent = event) },
+                                        onDraftFollowUpForNote = { note ->
+                                            openFollowUpDrafter(viewModel.buildFollowUpContextForNote(note))
+                                        },
                                         onDeleteNote = { note -> viewModel.deleteMeetingNote(note.id) },
                                     )
                                 }
@@ -766,6 +812,8 @@ private fun DealPulseWorkspaceHost(
                                 ContactEditorSheet(
                                     existingContact = editingContact,
                                     isSaving = isSaving,
+                                    cardScanState = cardScanState,
+                                    onScanBusinessCard = { bitmap -> viewModel.scanBusinessCard(bitmap) },
                                     onRequestCurrentGps = { onResolved, onError ->
                                         requestForegroundLocation(
                                             onGranted = {
@@ -785,7 +833,10 @@ private fun DealPulseWorkspaceHost(
                                     onGeocodeAddress = { query ->
                                         viewModel.geocodeContactAddress(query)
                                     },
-                                    onDismiss = { showContactEditor = false },
+                                    onDismiss = {
+                                        showContactEditor = false
+                                        viewModel.resetCardScan()
+                                    },
                                     onSave = { name, company, role, email, phone, address, lat, lng, status, tags, summary ->
                                         viewModel.saveContact(
                                             existingId = editingContact?.id,
@@ -800,7 +851,10 @@ private fun DealPulseWorkspaceHost(
                                             leadStatus = status,
                                             tagsRaw = tags,
                                             notesSummary = summary,
-                                            onSaved = { showContactEditor = false },
+                                            onSaved = {
+                                                showContactEditor = false
+                                                viewModel.resetCardScan()
+                                            },
                                         )
                                     },
                                 )
@@ -892,6 +946,7 @@ private fun DealPulseWorkspaceHost(
                                     },
                                     onThemeModeChange = onThemeModeChange,
                                     onSwitchTeam = { teamId ->
+                                        viewModel.resetSalesCoach()
                                         viewModel.switchTeam(teamId)
                                         showTeamSheet = false
                                     },
@@ -902,6 +957,24 @@ private fun DealPulseWorkspaceHost(
                                         viewModel.joinTeam(code) { showTeamSheet = false }
                                     },
                                     onSyncTeamAccess = { viewModel.syncTeamRecordPermissions() },
+                                    dealsCount = data.deals.size,
+                                    contactsCount = data.contacts.size,
+                                    onExportDealsCsv = {
+                                        CsvExportUtils.exportDealsCsv(
+                                            context = context,
+                                            teamName = activeTeamName,
+                                            deals = data.deals,
+                                            onResult = { msg, isErr -> viewModel.showFeedback(msg, isErr) },
+                                        )
+                                    },
+                                    onExportContactsCsv = {
+                                        CsvExportUtils.exportContactsCsv(
+                                            context = context,
+                                            teamName = activeTeamName,
+                                            contacts = data.contacts,
+                                            onResult = { msg, isErr -> viewModel.showFeedback(msg, isErr) },
+                                        )
+                                    },
                                     onOpenPrivacyPolicy = {
                                         showTeamSheet = false
                                         showPrivacySheet = true
@@ -920,8 +993,156 @@ private fun DealPulseWorkspaceHost(
                                 )
                             }
 
+                            if (showGlobalSearchSheet) {
+                                GlobalSearchAndExportSheet(
+                                    teamName = activeTeamName,
+                                    deals = data.deals,
+                                    contacts = data.contacts,
+                                    notes = data.meetingNotes,
+                                    tasks = data.tasks,
+                                    onExportDealsCsv = {
+                                        CsvExportUtils.exportDealsCsv(
+                                            context = context,
+                                            teamName = activeTeamName,
+                                            deals = data.deals,
+                                            onResult = { msg, isErr -> viewModel.showFeedback(msg, isErr) },
+                                        )
+                                    },
+                                    onExportContactsCsv = {
+                                        CsvExportUtils.exportContactsCsv(
+                                            context = context,
+                                            teamName = activeTeamName,
+                                            contacts = data.contacts,
+                                            onResult = { msg, isErr -> viewModel.showFeedback(msg, isErr) },
+                                        )
+                                    },
+                                    onSelectDeal = { deal ->
+                                        showGlobalSearchSheet = false
+                                        navigateToTab(ROUTE_PIPELINE)
+                                        editingDeal = deal
+                                        preselectedDealContact = null
+                                        showDealEditor = true
+                                    },
+                                    onSelectContact = { contact ->
+                                        showGlobalSearchSheet = false
+                                        navigateToTab(ROUTE_CONTACTS)
+                                        viewModel.resetCardScan()
+                                        editingContact = contact
+                                        showContactEditor = true
+                                    },
+                                    onSelectNote = { note ->
+                                        showGlobalSearchSheet = false
+                                        navigateToTab(ROUTE_NOTES)
+                                        openFollowUpDrafter(viewModel.buildFollowUpContextForNote(note))
+                                    },
+                                    onSelectTask = { task ->
+                                        showGlobalSearchSheet = false
+                                        navigateToTab(ROUTE_TASKS)
+                                        editingTask = task
+                                        taskPreselectedDueMillis = null
+                                        showTaskEditor = true
+                                    },
+                                    onDismiss = { showGlobalSearchSheet = false },
+                                )
+                            }
+
+                            if (showSalesCoachSheet) {
+                                SalesCoachSheet(
+                                    deals = data.deals,
+                                    notes = data.meetingNotes,
+                                    tasks = data.tasks,
+                                    coachState = salesCoachState,
+                                    onRefresh = { viewModel.generateSalesCoachBriefing() },
+                                    onOpenDeal = { deal ->
+                                        showSalesCoachSheet = false
+                                        editingDeal = deal
+                                        preselectedDealContact = null
+                                        showDealEditor = true
+                                    },
+                                    onDraftFollowUpForDeal = { deal ->
+                                        showSalesCoachSheet = false
+                                        openFollowUpDrafter(viewModel.buildFollowUpContextForDeal(deal))
+                                    },
+                                    onDismiss = { showSalesCoachSheet = false },
+                                )
+                            }
+
                             if (showPrivacySheet) {
                                 PrivacyPolicySheet(onDismiss = { showPrivacySheet = false })
+                            }
+
+                            checkInContact?.let { targetContact ->
+                                val latestContact = data.contacts.firstOrNull { it.id == targetContact.id } ?: targetContact
+                                val linkedDeals = data.deals.filter { it.contactId == latestContact.id }
+                                val priorVisits = data.meetingNotes.count {
+                                    it.contactId == latestContact.id && it.isVisitCheckIn
+                                }
+                                ClientVisitCheckInSheet(
+                                    contact = latestContact,
+                                    linkedDeals = linkedDeals,
+                                    priorVisitsCount = priorVisits,
+                                    hasLocationPermission = viewModel.hasLocationPermission(),
+                                    hasCalendarPermission = hasCalendarPermission,
+                                    isSaving = isSaving,
+                                    onRequestCurrentGps = { onResolved, onError ->
+                                        requestForegroundLocation(
+                                            onGranted = {
+                                                scope.launch {
+                                                    viewModel.fetchCurrentGpsPoint()
+                                                        .onSuccess(onResolved)
+                                                        .onFailure { err ->
+                                                            onError(err.localizedMessage ?: "Unable to read GPS right now.")
+                                                        }
+                                                }
+                                            },
+                                            onDenied = {
+                                                onError("Location permission denied. You can still check in manually.")
+                                            },
+                                        )
+                                    },
+                                    onCheckIn = { deal, outcome, notes, gpsPoint, distanceMeters, preset, savePin, autoSyncCal, draftAfter ->
+                                        viewModel.logClientVisitCheckIn(
+                                            contact = latestContact,
+                                            linkedDeal = deal,
+                                            outcome = outcome,
+                                            visitNotes = notes,
+                                            gpsPoint = gpsPoint,
+                                            distanceMeters = distanceMeters,
+                                            followUpPreset = preset,
+                                            saveGpsPinToContact = savePin,
+                                            autoSyncToCalendar = autoSyncCal,
+                                            onCheckedIn = { updatedContact ->
+                                                checkInContact = null
+                                                if (draftAfter) {
+                                                    openFollowUpDrafter(
+                                                        viewModel.buildFollowUpContextForContact(updatedContact)
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    },
+                                    onDismiss = { checkInContact = null },
+                                )
+                            }
+
+                            activeFollowUpContext?.let { followUpCtx ->
+                                AiFollowUpDraftSheet(
+                                    draftContext = followUpCtx,
+                                    draftState = followUpDraftState,
+                                    onGenerate = { channel, tone, customAngle ->
+                                        viewModel.generateFollowUpDraft(
+                                            context = followUpCtx,
+                                            channel = channel,
+                                            tone = tone,
+                                            customInstruction = customAngle,
+                                        )
+                                    },
+                                    onShowFeedback = { msg, isErr -> viewModel.showFeedback(msg, isErr) },
+                                    onDismiss = {
+                                        activeFollowUpContext = null
+                                        viewModel.resetFollowUpDraft()
+                                    },
+                                )
                             }
                         }
                     }

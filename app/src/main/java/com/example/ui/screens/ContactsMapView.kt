@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.WhereToVote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -113,6 +114,7 @@ fun ContactsMapView(
     onRequestMyLocation: () -> Unit,
     onSearchCustomLocation: (String) -> Unit,
     onOpenDirections: (Contact) -> Unit,
+    onCheckInContact: (Contact) -> Unit,
     onCallContact: (Contact) -> Unit,
     onLogMeetingForContact: (Contact) -> Unit,
     onInspectContact: (Contact) -> Unit,
@@ -495,6 +497,7 @@ fun ContactsMapView(
                 ProspectMapCalloutCard(
                     contact = contact,
                     onClose = { selectedContactId = null },
+                    onCheckIn = { onCheckInContact(contact) },
                     onDirections = { onOpenDirections(contact) },
                     onCall = { onCallContact(contact) },
                     onLogMeeting = { onLogMeetingForContact(contact) },
@@ -643,6 +646,7 @@ private fun NearMeRadiusCard(
 private fun ProspectMapCalloutCard(
     contact: Contact,
     onClose: () -> Unit,
+    onCheckIn: () -> Unit,
     onDirections: () -> Unit,
     onCall: () -> Unit,
     onLogMeeting: () -> Unit,
@@ -727,20 +731,36 @@ private fun ProspectMapCalloutCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
-                    onClick = onDirections,
+                    onClick = onCheckIn,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Emerald600,
                         contentColor = Color.White,
                     ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("callout_directions_button"),
+                        .testTag("callout_checkin_button"),
                 ) {
-                    Icon(Icons.Rounded.Directions, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Directions", style = MaterialTheme.typography.labelMedium)
+                    Icon(Icons.Rounded.WhereToVote, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Check In", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+
+                OutlinedButton(
+                    onClick = onDirections,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("callout_directions_button"),
+                ) {
+                    Icon(
+                        Icons.Rounded.Directions,
+                        contentDescription = "Directions",
+                        tint = Emerald600,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Go", style = MaterialTheme.typography.labelMedium)
                 }
 
                 if (contact.phone.isNotBlank()) {

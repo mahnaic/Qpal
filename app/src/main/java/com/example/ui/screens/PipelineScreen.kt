@@ -27,14 +27,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -62,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +76,7 @@ import com.example.data.model.DealCurrency
 import com.example.data.model.DealStage
 import com.example.data.model.FollowUpTask
 import com.example.data.model.MeetingNote
+import com.example.data.model.TaskStatus
 import com.example.ui.components.CalendarDateField
 import com.example.ui.components.DealPulseIsoDatePickerDialog
 import com.example.ui.components.EmptyStateCard
@@ -81,6 +87,7 @@ import com.example.ui.components.accentColor
 import com.example.ui.components.containerColor
 import com.example.ui.components.contentColor
 import com.example.ui.theme.Emerald500
+import com.example.ui.theme.Emerald600
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SlateInk800
 import com.example.ui.theme.SlateInk900
@@ -113,6 +120,11 @@ private fun summarizeCurrencyTotals(
     }
 }
 
+private enum class PipelineViewMode(val label: String) {
+    DEALS("Deals"),
+    ANALYTICS("Analytics"),
+}
+
 @Composable
 fun PipelineScreen(
     deals: List<Deal>,
@@ -125,8 +137,11 @@ fun PipelineScreen(
     onEditDeal: (Deal) -> Unit,
     onDeleteDeal: (Deal) -> Unit,
     onLogNoteForDeal: (Deal) -> Unit,
+    onDraftFollowUpForDeal: (Deal) -> Unit,
+    onOpenSalesCoach: () -> Unit,
     onEditTask: (FollowUpTask) -> Unit,
 ) {
+    var viewMode by remember { mutableStateOf(PipelineViewMode.DEALS) }
     var selectedStage by remember { mutableStateOf<DealStage?>(null) }
     var selectedCurrency by remember { mutableStateOf<DealCurrency?>(null) }
     var inspectedDeal by remember { mutableStateOf<Deal?>(null) }
@@ -179,6 +194,72 @@ fun PipelineScreen(
             )
         }
 
+        // AI Sales Coach — Today's Focus & Deal Risk Radar trigger
+        item(key = "ai_sales_coach_trigger") {
+            val overdueCount = remember(tasks) {
+                val now = System.currentTimeMillis()
+                tasks.count { it.parsedStatus == TaskStatus.OPEN && it.dueAtMillis in 1L until now }
+            }
+            val missingNextStepCount = remember(openDeals) {
+                openDeals.count { it.nextStep.isBlank() }
+            }
+            val subtitleText = remember(overdueCount, missingNextStepCount, openDeals.size) {
+                buildList {
+                    if (overdueCount > 0) add("$overdueCount overdue task${if (overdueCount == 1) "" else "s"}")
+                    if (missingNextStepCount > 0) add("$missingNextStepCount deal${if (missingNextStepCount == 1) "" else "s"} missing next step")
+                }.joinToString(" · ").ifBlank {
+                    "Today's top moves & deal risk radar"
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenSalesCoach)
+                    .testTag("open_ai_sales_coach_button"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = Emerald600,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "AI Sales Coach · Daily Brief",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Open AI Sales Coach",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
         // Currency Filter Strip (shown whenever deals use more than 1 currency)
         if (activeCurrencies.size > 1) {
             item(key = "currency_filter_row") {
@@ -209,62 +290,86 @@ fun PipelineScreen(
             }
         }
 
-        // Interactive Stage Funnel Chips
-        item(key = "stage_filter_row") {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
-                item {
-                    FilterChip(
-                        selected = selectedStage == null,
-                        onClick = { selectedStage = null },
-                        label = { Text("All (${currencyScopedDeals.size})") },
-                        modifier = Modifier.testTag("stage_filter_all"),
-                    )
-                }
-                items(DealStage.entries) { stage ->
-                    val stageDeals = currencyScopedDeals.filter { it.parsedStage == stage }
-                    val stageCurrencies = stageDeals.map { it.parsedCurrency }.distinct()
-                    val subtotalSuffix = if (stageDeals.isNotEmpty() && stageCurrencies.size == 1) {
-                        val curr = stageCurrencies.first()
-                        val subtotal = stageDeals.sumOf { it.amountUsd }
-                        if (subtotal > 0L) " (${FormatUtils.formatCompactCurrency(subtotal, curr)})" else ""
-                    } else ""
-                    FilterChip(
-                        selected = selectedStage == stage,
-                        onClick = { selectedStage = if (selectedStage == stage) null else stage },
-                        label = {
-                            Text("${stage.label} · ${stageDeals.size}$subtotalSuffix")
-                        },
-                        modifier = Modifier.testTag("stage_filter_${stage.name.lowercase()}"),
-                    )
-                }
-            }
+        // Deals | Analytics View Toggle
+        item(key = "pipeline_mode_toggle") {
+            PipelineViewModeToggle(
+                selected = viewMode,
+                onSelect = { viewMode = it },
+            )
         }
 
-        if (filteredDeals.isEmpty()) {
-            item(key = "pipeline_empty") {
-                EmptyStateCard(
-                    icon = Icons.Rounded.TrendingUp,
-                    title = if (selectedStage == null) "Your deal pipeline is ready" else "No deals in ${selectedStage?.label}",
-                    subtitle = if (selectedStage == null) {
-                        "Track opportunities in multiple currencies from Lead to Closed Won with weighted revenue forecasting."
-                    } else {
-                        "Add a new deal or move an existing opportunity into this stage."
+        if (viewMode == PipelineViewMode.ANALYTICS) {
+            item(key = "pipeline_analytics_section") {
+                PipelineAnalyticsContent(
+                    deals = currencyScopedDeals,
+                    defaultCurrency = defaultDisplayCurrency,
+                    isMultiCurrencyMixed = effectiveCurrency == null && activeCurrencies.size > 1,
+                    onCreateDeal = onCreateDeal,
+                    onInspectStage = { stage ->
+                        selectedStage = stage
+                        viewMode = PipelineViewMode.DEALS
                     },
-                    actionLabel = "Add First Deal",
-                    actionTestTag = "empty_add_deal_button",
-                    onAction = onCreateDeal,
+                    onInspectDeal = { deal -> inspectedDeal = deal },
                 )
             }
         } else {
-            items(filteredDeals, key = { it.id }) { deal ->
-                DealPipelineCard(
-                    deal = deal,
-                    onClick = { inspectedDeal = deal },
-                    onMoveStage = { newStage -> onMoveStage(deal, newStage) },
-                )
+            // Interactive Stage Funnel Chips
+            item(key = "stage_filter_row") {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    item {
+                        FilterChip(
+                            selected = selectedStage == null,
+                            onClick = { selectedStage = null },
+                            label = { Text("All (${currencyScopedDeals.size})") },
+                            modifier = Modifier.testTag("stage_filter_all"),
+                        )
+                    }
+                    items(DealStage.entries) { stage ->
+                        val stageDeals = currencyScopedDeals.filter { it.parsedStage == stage }
+                        val stageCurrencies = stageDeals.map { it.parsedCurrency }.distinct()
+                        val subtotalSuffix = if (stageDeals.isNotEmpty() && stageCurrencies.size == 1) {
+                            val curr = stageCurrencies.first()
+                            val subtotal = stageDeals.sumOf { it.amountUsd }
+                            if (subtotal > 0L) " (${FormatUtils.formatCompactCurrency(subtotal, curr)})" else ""
+                        } else ""
+                        FilterChip(
+                            selected = selectedStage == stage,
+                            onClick = { selectedStage = if (selectedStage == stage) null else stage },
+                            label = {
+                                Text("${stage.label} · ${stageDeals.size}$subtotalSuffix")
+                            },
+                            modifier = Modifier.testTag("stage_filter_${stage.name.lowercase()}"),
+                        )
+                    }
+                }
+            }
+
+            if (filteredDeals.isEmpty()) {
+                item(key = "pipeline_empty") {
+                    EmptyStateCard(
+                        icon = Icons.Rounded.TrendingUp,
+                        title = if (selectedStage == null) "Your deal pipeline is ready" else "No deals in ${selectedStage?.label}",
+                        subtitle = if (selectedStage == null) {
+                            "Track opportunities in multiple currencies from Lead to Closed Won with weighted revenue forecasting."
+                        } else {
+                            "Add a new deal or move an existing opportunity into this stage."
+                        },
+                        actionLabel = "Add First Deal",
+                        actionTestTag = "empty_add_deal_button",
+                        onAction = onCreateDeal,
+                    )
+                }
+            } else {
+                items(filteredDeals, key = { it.id }) { deal ->
+                    DealPipelineCard(
+                        deal = deal,
+                        onClick = { inspectedDeal = deal },
+                        onMoveStage = { newStage -> onMoveStage(deal, newStage) },
+                    )
+                }
             }
         }
     }
@@ -289,11 +394,70 @@ fun PipelineScreen(
                 inspectedDeal = null
                 onLogNoteForDeal(latest)
             },
+            onDraftFollowUp = {
+                inspectedDeal = null
+                onDraftFollowUpForDeal(latest)
+            },
             onEditTask = { task ->
                 inspectedDeal = null
                 onEditTask(task)
             },
         )
+    }
+}
+
+@Composable
+private fun PipelineViewModeToggle(
+    selected: PipelineViewMode,
+    onSelect: (PipelineViewMode) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            PipelineViewMode.entries.forEach { mode ->
+                val isSelected = mode == selected
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+                        )
+                        .clickable { onSelect(mode) }
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .testTag("pipeline_mode_${mode.label.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = if (mode == PipelineViewMode.DEALS) {
+                            Icons.Rounded.ViewAgenda
+                        } else {
+                            Icons.Rounded.Insights
+                        },
+                        contentDescription = null,
+                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = mode.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -606,6 +770,7 @@ private fun DealDetailSheet(
     onDelete: () -> Unit,
     onMoveStage: (DealStage) -> Unit,
     onLogMeetingNote: () -> Unit,
+    onDraftFollowUp: () -> Unit,
     onEditTask: (FollowUpTask) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -779,6 +944,18 @@ private fun DealDetailSheet(
                         }
                     }
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onDraftFollowUp,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("draft_followup_for_deal_button"),
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("AI Draft Follow-Up (Email / WhatsApp)")
             }
             Spacer(Modifier.height(10.dp))
             Button(

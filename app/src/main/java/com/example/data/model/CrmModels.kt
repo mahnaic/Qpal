@@ -185,6 +185,9 @@ data class MeetingNote(
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
     val parsedSentiment: NoteSentiment get() = NoteSentiment.fromRaw(sentiment)
+    val isVisitCheckIn: Boolean
+        get() = title.startsWith(VISIT_CHECK_IN_TITLE_PREFIX, ignoreCase = true) ||
+            aiSummary.startsWith("[Visit Check-In", ignoreCase = true)
 }
 
 @Keep
@@ -246,3 +249,162 @@ data class GeoLocationPoint(
     val longitude: Double,
     val label: String = "",
 )
+
+enum class FollowUpChannel(val label: String) {
+    EMAIL("Email"),
+    WHATSAPP("WhatsApp"),
+}
+
+enum class FollowUpTone(val label: String, val guidance: String) {
+    FRIENDLY(
+        label = "Friendly",
+        guidance = "Warm, personable, conversational, and helpful without sounding overly casual or robotic.",
+    ),
+    EXECUTIVE(
+        label = "Executive",
+        guidance = "Crisp, structured, outcome-oriented, and respectful of an executive's time.",
+    ),
+    NUDGE(
+        label = "Nudge",
+        guidance = "Short, polite, low-friction check-in that makes replying effortless and highlights the agreed next step.",
+    ),
+}
+
+data class FollowUpDraftContext(
+    val sourceLabel: String,
+    val recipientName: String,
+    val recipientEmail: String,
+    val recipientPhone: String,
+    val company: String,
+    val senderName: String,
+    val deal: Deal? = null,
+    val contact: Contact? = null,
+    val focusNote: MeetingNote? = null,
+    val relatedNotes: List<MeetingNote> = emptyList(),
+    val relatedTasks: List<FollowUpTask> = emptyList(),
+)
+
+data class FollowUpDraftResult(
+    val subject: String,
+    val body: String,
+    val channel: FollowUpChannel,
+    val tone: FollowUpTone,
+)
+
+data class BusinessCardScanResult(
+    val fullName: String = "",
+    val company: String = "",
+    val roleTitle: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val address: String = "",
+    val notesSummary: String = "",
+) {
+    val populatedFieldCount: Int
+        get() = listOf(fullName, company, roleTitle, email, phone, address, notesSummary)
+            .count { it.isNotBlank() }
+
+    val hasAnyField: Boolean
+        get() = populatedFieldCount > 0
+}
+
+enum class DealRiskLevel(val label: String) {
+    HIGH("High Risk"),
+    MEDIUM("Watch"),
+    HEALTHY("On Track");
+
+    companion object {
+        fun fromRaw(raw: String): DealRiskLevel =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: MEDIUM
+    }
+}
+
+data class CoachActionItem(
+    val title: String,
+    val reason: String,
+    val urgency: String,
+    val linkedDealId: String = "",
+    val linkedDealTitle: String = "",
+)
+
+data class DealRiskAlert(
+    val dealId: String,
+    val dealTitle: String,
+    val riskLevel: DealRiskLevel,
+    val reason: String,
+    val suggestedMove: String,
+)
+
+data class SalesCoachBriefing(
+    val headline: String,
+    val priorityActions: List<CoachActionItem>,
+    val riskAlerts: List<DealRiskAlert>,
+    val generatedAtMillis: Long = System.currentTimeMillis(),
+)
+
+const val VISIT_CHECK_IN_TITLE_PREFIX = "Visit Check-In · "
+
+enum class VisitOutcome(
+    val label: String,
+    val shortLabel: String,
+    val sentiment: NoteSentiment,
+    val defaultTaskTitlePrefix: String,
+    val defaultTaskPriority: TaskPriority,
+) {
+    INTERESTED(
+        label = "Interested / Positive",
+        shortLabel = "Interested",
+        sentiment = NoteSentiment.POSITIVE,
+        defaultTaskTitlePrefix = "Follow up on interest",
+        defaultTaskPriority = TaskPriority.HIGH,
+    ),
+    DEMO_GIVEN(
+        label = "Demo / Pitch Done",
+        shortLabel = "Demo Done",
+        sentiment = NoteSentiment.POSITIVE,
+        defaultTaskTitlePrefix = "Send demo recap & next steps",
+        defaultTaskPriority = TaskPriority.HIGH,
+    ),
+    PROPOSAL_REQUESTED(
+        label = "Quote Requested",
+        shortLabel = "Quote Req.",
+        sentiment = NoteSentiment.POSITIVE,
+        defaultTaskTitlePrefix = "Send proposal / quote",
+        defaultTaskPriority = TaskPriority.HIGH,
+    ),
+    LEFT_INFO(
+        label = "Met / Left Info",
+        shortLabel = "Left Info",
+        sentiment = NoteSentiment.NEUTRAL,
+        defaultTaskTitlePrefix = "Check in after visit",
+        defaultTaskPriority = TaskPriority.MEDIUM,
+    ),
+    RESCHEDULED(
+        label = "Rescheduled",
+        shortLabel = "Rescheduled",
+        sentiment = NoteSentiment.NEUTRAL,
+        defaultTaskTitlePrefix = "Confirm rescheduled meeting",
+        defaultTaskPriority = TaskPriority.MEDIUM,
+    ),
+    NOT_AVAILABLE(
+        label = "Not Available",
+        shortLabel = "Unavailable",
+        sentiment = NoteSentiment.AT_RISK,
+        defaultTaskTitlePrefix = "Retry client visit / call",
+        defaultTaskPriority = TaskPriority.MEDIUM,
+    ),
+}
+
+enum class VisitFollowUpPreset(
+    val label: String,
+    val dueInDays: Int?,
+) {
+    NONE("No task", null),
+    TOMORROW("Tomorrow", 1),
+    IN_THREE_DAYS("In 3 days", 3),
+    NEXT_WEEK("Next week", 7),
+}
+
+
+
+

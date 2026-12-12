@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LightMode
@@ -83,6 +84,10 @@ fun TeamWorkspaceSheet(
     onCreateTeam: (String) -> Unit,
     onJoinTeam: (String) -> Unit,
     onSyncTeamAccess: () -> Unit,
+    dealsCount: Int,
+    contactsCount: Int,
+    onExportDealsCsv: () -> Unit,
+    onExportContactsCsv: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
@@ -224,6 +229,40 @@ fun TeamWorkspaceSheet(
                                 Text("Share Prior Records with New Teammates")
                             }
                         }
+                    }
+                }
+            }
+
+            // Export Team Reports (CSV)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Export Team Reports (CSV)", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    OutlinedButton(
+                        onClick = onExportDealsCsv,
+                        enabled = dealsCount > 0,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("team_export_deals_csv_button"),
+                    ) {
+                        Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Deals ($dealsCount)")
+                    }
+                    OutlinedButton(
+                        onClick = onExportContactsCsv,
+                        enabled = contactsCount > 0,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("team_export_contacts_csv_button"),
+                    ) {
+                        Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Contacts ($contactsCount)")
                     }
                 }
             }

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.WhereToVote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +80,7 @@ import com.example.data.model.Deal
 import com.example.data.model.GeoLocationPoint
 import com.example.data.model.LeadStatus
 import com.example.data.model.MeetingNote
+import com.example.ui.components.BusinessCardScannerCard
 import com.example.ui.components.ContactMonogram
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.StatusPill
@@ -84,6 +89,7 @@ import com.example.ui.theme.Emerald100
 import com.example.ui.theme.Emerald600
 import com.example.ui.theme.Emerald900
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.viewmodel.CardScanUiState
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -107,6 +113,8 @@ fun ContactsScreen(
     onDeleteContact: (Contact) -> Unit,
     onNewDealForContact: (Contact) -> Unit,
     onNewNoteForContact: (Contact) -> Unit,
+    onCheckInContact: (Contact) -> Unit,
+    onDraftFollowUpForContact: (Contact) -> Unit,
 ) {
     val context = LocalContext.current
     var viewMode by remember { mutableStateOf(ContactsViewMode.LIST) }
@@ -193,6 +201,7 @@ fun ContactsScreen(
                     onRequestMyLocation = onRequestMyMapLocation,
                     onSearchCustomLocation = onSearchMapCustomLocation,
                     onOpenDirections = onOpenDirections,
+                    onCheckInContact = onCheckInContact,
                     onCallContact = ::dialContact,
                     onLogMeetingForContact = onNewNoteForContact,
                     onInspectContact = { inspectedContact = it },
@@ -238,14 +247,18 @@ fun ContactsScreen(
                     }
                 } else {
                     items(filteredContacts, key = { it.id }) { contact ->
+                        val contactVisitCount = notes.count { it.contactId == contact.id && it.isVisitCheckIn }
                         ContactCard(
                             contact = contact,
                             dealCount = deals.count { it.contactId == contact.id },
+                            visitCount = contactVisitCount,
                             onClick = { inspectedContact = contact },
+                            onCheckIn = { onCheckInContact(contact) },
                             onCall = { dialContact(contact) },
                             onEmail = { emailContact(contact) },
                             onDirections = { onOpenDirections(contact) },
                             onLogMeeting = { onNewNoteForContact(contact) },
+                            onDraftFollowUp = { onDraftFollowUpForContact(contact) },
                         )
                     }
                 }
@@ -276,6 +289,14 @@ fun ContactsScreen(
             onNewNote = {
                 inspectedContact = null
                 onNewNoteForContact(latest)
+            },
+            onCheckIn = {
+                inspectedContact = null
+                onCheckInContact(latest)
+            },
+            onDraftFollowUp = {
+                inspectedContact = null
+                onDraftFollowUpForContact(latest)
             },
         )
     }
@@ -332,11 +353,14 @@ private fun ContactsViewModeToggle(
 private fun ContactCard(
     contact: Contact,
     dealCount: Int,
+    visitCount: Int,
     onClick: () -> Unit,
+    onCheckIn: () -> Unit,
     onCall: () -> Unit,
     onEmail: () -> Unit,
     onDirections: () -> Unit,
     onLogMeeting: () -> Unit,
+    onDraftFollowUp: () -> Unit,
 ) {
     val (pillBg, pillFg) = contact.parsedLeadStatus.colors()
     Surface(
@@ -404,7 +428,7 @@ private fun ContactCard(
                 }
             }
 
-            if (contact.tags.isNotEmpty() || dealCount > 0) {
+            if (contact.tags.isNotEmpty() || dealCount > 0 || visitCount > 0) {
                 Spacer(Modifier.height(10.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -417,7 +441,14 @@ private fun ContactCard(
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
-                    contact.tags.take(3).forEach { tag ->
+                    if (visitCount > 0) {
+                        StatusPill(
+                            text = "$visitCount visit${if (visitCount == 1) "" else "s"}",
+                            containerColor = Emerald100,
+                            contentColor = Emerald900,
+                        )
+                    }
+                    contact.tags.take(2).forEach { tag ->
                         StatusPill(
                             text = tag,
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -433,6 +464,16 @@ private fun ContactCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                IconButton(
+                    onClick = onCheckIn,
+                    modifier = Modifier.testTag("checkin_contact_card_${contact.id}"),
+                ) {
+                    Icon(
+                        Icons.Rounded.WhereToVote,
+                        contentDescription = "Check in at ${contact.fullName}",
+                        tint = Emerald600,
+                    )
+                }
                 if (contact.hasLocation) {
                     IconButton(onClick = onDirections) {
                         Icon(
@@ -460,6 +501,16 @@ private fun ContactCard(
                         )
                     }
                 }
+                IconButton(
+                    onClick = onDraftFollowUp,
+                    modifier = Modifier.testTag("draft_followup_contact_card_${contact.id}"),
+                ) {
+                    Icon(
+                        Icons.Rounded.AutoAwesome,
+                        contentDescription = "AI Draft Follow-Up for ${contact.fullName}",
+                        tint = Emerald600,
+                    )
+                }
                 IconButton(onClick = onLogMeeting) {
                     Icon(
                         Icons.Rounded.Description,
@@ -484,6 +535,8 @@ private fun ContactDetailSheet(
     onDirections: () -> Unit,
     onNewDeal: () -> Unit,
     onNewNote: () -> Unit,
+    onCheckIn: () -> Unit,
+    onDraftFollowUp: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val (pillBg, pillFg) = contact.parsedLeadStatus.colors()
@@ -584,11 +637,41 @@ private fun ContactDetailSheet(
             }
 
             Spacer(Modifier.height(16.dp))
+            val visitCount = linkedNotes.count { it.isVisitCheckIn }
+            val regularNotesCount = linkedNotes.size - visitCount
             Text(
-                "CRM Activity: ${linkedDeals.size} deals · ${linkedNotes.size} meeting notes",
+                "CRM Activity: ${linkedDeals.size} deals · $visitCount visits · $regularNotesCount notes",
                 style = MaterialTheme.typography.labelLarge,
             )
             Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onCheckIn,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Emerald600,
+                    contentColor = Color.White,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("checkin_for_contact_button"),
+            ) {
+                Icon(Icons.Rounded.WhereToVote, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("1-Tap Client Visit Check-In")
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onDraftFollowUp,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("draft_followup_for_contact_button"),
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("AI Draft Follow-Up (Email / WhatsApp)")
+            }
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
                     onClick = onNewDeal,
@@ -599,7 +682,7 @@ private fun ContactDetailSheet(
                     Spacer(Modifier.width(6.dp))
                     Text("New Deal")
                 }
-                Button(
+                OutlinedButton(
                     onClick = onNewNote,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
@@ -619,6 +702,8 @@ private fun ContactDetailSheet(
 fun ContactEditorSheet(
     existingContact: Contact?,
     isSaving: Boolean,
+    cardScanState: CardScanUiState,
+    onScanBusinessCard: (Bitmap) -> Unit,
     onRequestCurrentGps: (onResolved: (GeoLocationPoint) -> Unit, onError: (String) -> Unit) -> Unit,
     onGeocodeAddress: suspend (String) -> GeoLocationPoint?,
     onDismiss: () -> Unit,
@@ -655,6 +740,36 @@ fun ContactEditorSheet(
     var tagsRaw by remember(existingContact?.id) { mutableStateOf(existingContact?.tags?.joinToString(", ").orEmpty()) }
     var notesSummary by remember(existingContact?.id) { mutableStateOf(existingContact?.notesSummary.orEmpty()) }
 
+    LaunchedEffect(cardScanState) {
+        if (cardScanState is CardScanUiState.Success) {
+            val scanned = cardScanState.result
+            if (scanned.fullName.isNotBlank()) fullName = scanned.fullName.take(100)
+            if (scanned.company.isNotBlank()) company = scanned.company.take(100)
+            if (scanned.roleTitle.isNotBlank()) roleTitle = scanned.roleTitle.take(80)
+            if (scanned.email.isNotBlank()) email = scanned.email.take(120)
+            if (scanned.phone.isNotBlank()) phone = scanned.phone.take(40)
+            if (scanned.address.isNotBlank()) {
+                val scannedAddress = scanned.address.take(240)
+                if (scannedAddress.trim() != pinnedAddressText.trim()) {
+                    latitude = null
+                    longitude = null
+                    pinnedAddressText = ""
+                }
+                address = scannedAddress
+                locationHelperError = null
+            }
+            if (scanned.notesSummary.isNotBlank()) {
+                notesSummary = if (notesSummary.isBlank()) {
+                    scanned.notesSummary.take(1000)
+                } else if (!notesSummary.contains(scanned.notesSummary, ignoreCase = true)) {
+                    "${notesSummary.trim()}\n${scanned.notesSummary}".take(1000)
+                } else {
+                    notesSummary
+                }
+            }
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
@@ -666,6 +781,11 @@ fun ContactEditorSheet(
             Text(
                 text = if (existingContact == null) "Add Sales Contact" else "Edit Contact",
                 style = MaterialTheme.typography.headlineSmall,
+            )
+
+            BusinessCardScannerCard(
+                scanState = cardScanState,
+                onScanBitmap = onScanBusinessCard,
             )
 
             OutlinedTextField(
