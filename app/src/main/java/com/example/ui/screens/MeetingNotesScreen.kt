@@ -154,7 +154,7 @@ fun MeetingNotesScreen(
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Text(
-                            text = "Capture call notes and let Gemini extract action items, due dates, and calendar blocks.",
+                            text = "Capture call notes and let Qpal AI extract action items, due dates, and calendar blocks.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                         )
@@ -716,7 +716,7 @@ fun MeetingNoteComposerSheet(
                         strokeWidth = 2.dp,
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text("Analyzing notes with Gemini AI...")
+                    Text("Analyzing notes with Qpal AI...")
                 } else {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))

@@ -64,8 +64,8 @@ private val QPAL_POLICY_SECTIONS = listOf(
     ),
     PolicySection(
         icon = Icons.Rounded.AutoAwesome,
-        title = "AI Meeting Notes Disclosure",
-        body = "Qpal uses Google Gemini via Firebase AI Logic only when you explicitly tap \"Extract Follow-Up Tasks with AI\". That action sends your meeting title, meeting notes text, and linked deal/contact names to generate editable task suggestions. Notes are never analyzed in the background without your action.",
+        title = "AI Features Disclosure",
+        body = "Qpal uses Qpal AI (powered by cloud AI via Firebase AI Logic) only when you explicitly trigger an AI action—such as extracting follow-up tasks from meeting notes, drafting follow-up emails/WhatsApp messages, scanning a business card photo, or generating an AI Sales Coach briefing. Your data is never analyzed in the background without your action.",
     ),
     PolicySection(
         icon = Icons.Rounded.LocationOn,

@@ -224,7 +224,7 @@ fun BusinessCardScannerCard(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (isPreparingImage) "Preparing image..." else "Reading card with Gemini...",
+                            text = if (isPreparingImage) "Preparing image..." else "Reading card with Qpal AI...",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

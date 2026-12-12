@@ -212,7 +212,7 @@ fun SalesCoachSheet(
                             )
                             Spacer(Modifier.height(14.dp))
                             Text(
-                                text = "Scanning your pipeline with Gemini...",
+                                text = "Scanning your pipeline with Qpal AI...",
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             Spacer(Modifier.height(4.dp))

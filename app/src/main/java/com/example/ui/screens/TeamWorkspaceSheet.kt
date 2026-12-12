@@ -461,7 +461,7 @@ fun TeamWorkspaceSheet(
                                     style = MaterialTheme.typography.titleSmall,
                                 )
                                 Text(
-                                    text = "Cloud storage, Gemini AI & permissions",
+                                    text = "Cloud storage, Qpal AI & permissions",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
